@@ -7,7 +7,7 @@ plugins {
     id("net.minecraftforge.gradle") version "[6.0.16,6.2)"
     kotlin("jvm") version "1.9.22"
     kotlin("plugin.serialization") version "1.9.22"
-    id("org.parchmentmc.librarian.forgegradle") version "1.+"
+    //id("org.parchmentmc.librarian.forgegradle") version "1.+"
 }
 
 repositories {
@@ -50,6 +50,8 @@ minecraft {
             workingDirectory(project.file("run"))
             property("forge.logging.markers", "REGISTRIES")
             property("forge.logging.console.level", "debug")
+            property("mixin.env.remapRefMap", "true")
+            property("mixin.env.refMapRemappingFile", "${project.projectDir}/build/createSrgToMcp/output.srg")
 
             mods {
                 create(mod_id) {
@@ -70,7 +72,10 @@ dependencies {
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
     // TACZ - Timeless and Classics Guns Zero
-    implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
+    // implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
+    implementation(fg.deobf("curse.maven:superb-warfare-1218165:6982132"))
+    implementation(fg.deobf("curse.maven:geckolib-388172:7025129"))
+    implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 }
 
 tasks.withType<ProcessResources> {
