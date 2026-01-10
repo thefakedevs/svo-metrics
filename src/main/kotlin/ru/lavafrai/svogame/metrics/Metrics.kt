@@ -10,6 +10,11 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
 import net.minecraftforge.fml.loading.FMLEnvironment
 import ru.lavafrai.svogame.metrics.config.MetricsConfig
 import ru.lavafrai.svogame.metrics.damage.DamageListener
+import ru.lavafrai.svogame.metrics.game.GameListener
+import ru.lavafrai.svogame.metrics.timeline.GameTimelineRecorder
+import ru.lavafrai.svogame.metrics.timeline.event.GameEndedEvent
+import ru.lavafrai.svogame.shared.models.SvoTeam
+import ru.lavafrai.svogame.shared.models.game.status.OngoingGame
 import thedarkcolour.kotlinforforge.forge.MOD_BUS
 
 @Mod(Metrics.MODID)
@@ -17,19 +22,80 @@ class Metrics {
     companion object {
         const val MODID = "metrics"
         private val LOGGER = LogUtils.getLogger()
+        private lateinit var instance: Metrics
     }
+
+    var game: OngoingGame? = null
+    var timelineRecorder: GameTimelineRecorder? = null
 
     init {
         if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
-            MOD_BUS.addListener(this::commonSetup)
-            MetricsConfig.register()
+            initializeMod()
         } else {
             LOGGER.info("Metrics mod is disabled on client side.")
         }
     }
 
+    fun initializeMod() {
+        instance = this
+        MOD_BUS.addListener(this::commonSetup)
+        MetricsConfig.register()
+    }
+
     private fun commonSetup(event: FMLCommonSetupEvent) {
         LOGGER.info("Metrics mod started. API URL: ${MetricsConfig.API_URL.get()}")
-        MinecraftForge.EVENT_BUS.register(DamageListener())
+        MinecraftForge.EVENT_BUS.register(
+            DamageListener(
+                recordTimelineEvent = { event ->
+                    timelineRecorder?.record(event)
+                }
+            ))
+        MinecraftForge.EVENT_BUS.register(
+            GameListener(
+                onGameStarted = { gameStarted(it.game) },
+                onGameResumed = { gameResumed(it.game) },
+                onGameEnded = { gameEnded(it.game, it.winner) },
+            )
+        )
+    }
+
+    fun gameStarted(ongoingGame: OngoingGame) {
+        LOGGER.info("Metrics mod associated with game: ${ongoingGame.gameId}")
+        this.game = ongoingGame
+        this.timelineRecorder = GameTimelineRecorder.restoreOrCreate(
+            ongoingGame.gameId.toString(),
+            ongoingGame,
+        )
+    }
+
+    fun gameResumed(ongoingGame: OngoingGame) {
+        LOGGER.info("Metrics mod re-associated with game: ${ongoingGame.gameId}")
+        this.game = ongoingGame
+        this.timelineRecorder = GameTimelineRecorder.restoreOrCreate(
+            ongoingGame.gameId.toString(),
+            ongoingGame,
+        )
+    }
+
+    fun gameEnded(ongoingGame: OngoingGame, winner: SvoTeam?) {
+        LOGGER.info("Metrics mod disassociating from game: ${game?.gameId}")
+        this.game = null
+        if (timelineRecorder == null) {
+            LOGGER.warn("Timeline recorder is null on game end.")
+            return
+        }
+
+        val gameMetrics = timelineRecorder!!
+        timelineRecorder = null
+        gameMetrics.record(GameEndedEvent(
+            timestampMs = System.currentTimeMillis(),
+            gameId = gameMetrics.gameId,
+            winningTeam = winner,
+        ))
+        gameMetrics.close()
+    }
+
+    suspend fun finalizeGameMetrics() {
+        TODO()
     }
 }

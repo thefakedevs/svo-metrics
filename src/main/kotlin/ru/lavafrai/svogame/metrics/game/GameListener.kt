@@ -1,0 +1,34 @@
+package ru.lavafrai.svogame.metrics.game
+
+import com.mojang.logging.LogUtils
+import net.minecraftforge.eventbus.api.SubscribeEvent
+import ru.lavafrai.svogame.gameMod.api.events.GameEndedEvent
+import ru.lavafrai.svogame.gameMod.api.events.GameStartedEvent
+
+class GameListener(
+    val onGameStarted: ((event: GameStartedEvent) -> Unit),
+    val onGameResumed: ((event: GameStartedEvent) -> Unit),
+    val onGameEnded: ((event: GameEndedEvent) -> Unit),
+) {
+    companion object {
+        private val LOGGER = LogUtils.getLogger()
+    }
+
+    @SubscribeEvent
+    fun onGameResume(event: GameStartedEvent) {
+        LOGGER.info("Game resume event received: ${event.game.gameId}")
+        onGameResumed(event)
+    }
+
+    @SubscribeEvent
+    fun onGameStart(event: GameStartedEvent) {
+        LOGGER.info("Game start event received: ${event.game.gameId}")
+        onGameStarted(event)
+    }
+
+    @SubscribeEvent
+    fun onGameEnd(event: GameEndedEvent) {
+        LOGGER.info("Game finished event received: ${event.game.gameId}")
+        onGameEnded(event)
+    }
+}

@@ -15,12 +15,18 @@ repositories {
         name = "Kotlin for Forge"
         setUrl("https://thedarkcolour.github.io/KotlinForForge/")
     }
+
     maven {
         name = "Curse Maven"
         url = uri("https://www.cursemaven.com")
         content {
             includeGroup("curse.maven")
         }
+    }
+
+    maven {
+        name = "svocraftRepository"
+        url = uri("https://reposilite.artembay.ru/releases")
     }
 }
 
@@ -76,6 +82,9 @@ dependencies {
     implementation(fg.deobf("curse.maven:superb-warfare-1218165:6982132"))
     implementation("curse.maven:geckolib-388172:7025129")
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
+
+    implementation("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-55b1736")
+    implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-55b1736")
 }
 
 tasks.withType<ProcessResources> {
