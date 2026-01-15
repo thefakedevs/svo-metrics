@@ -4,6 +4,7 @@ import java.util.Date
 plugins {
     eclipse
     idea
+    id("maven-publish")
     id("net.minecraftforge.gradle") version "[6.0.16,6.2)"
     kotlin("jvm") version "1.9.22"
     kotlin("plugin.serialization") version "1.9.22"
@@ -119,5 +120,34 @@ tasks.withType<Jar> {
                 "Implementation-Vendor" to project.property("mod_authors"),
                 "Implementation-Timestamp" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ").format(Date())
         ))
+    }
+}
+
+
+publishing {
+    publications {
+        create<MavenPublication>("mavenJava") {
+            from(components["java"])
+
+            groupId = project.group.toString()
+            artifactId = base.archivesName.get()
+            version = project.version.toString()
+        }
+    }
+
+    repositories {
+        maven {
+            name = "reposilite"
+            url = uri("https://reposilite.artembay.ru/releases")
+
+            credentials {
+                username = gradle.extra["reposilite.user"]?.toString() ?: error("reposilite.user is not defined")
+                password = gradle.extra["reposilite.token"]?.toString() ?: error("reposilite.token is not defined")
+            }
+
+            authentication {
+                create<BasicAuthentication>("basic")
+            }
+        }
     }
 }

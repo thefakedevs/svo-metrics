@@ -1,38 +1,38 @@
 package ru.lavafrai.svogame.metrics.damage
 
-import java.util.UUID
+import ru.lavafrai.svogame.metrics.util.NamedUuid
 
 /**
  * Отслеживает урон, нанесённый игрокам во время сессии
  */
 class DamageTracker {
-    private val history = mutableMapOf<UUID, PlayerDamageData>()
+    private val history = mutableMapOf<NamedUuid, PlayerDamageData>()
 
-    fun track(victimId: UUID, attackerName: String?, damage: Float) {
+    fun track(victimId: NamedUuid, attacker: NamedUuid?, damage: Float) {
         val data = history.computeIfAbsent(victimId) { PlayerDamageData() }
         data.totalDamage += damage
 
-        attackerName?.let {
+        attacker?.let {
             data.damageByPlayer.merge(it, damage, Float::plus)
         }
     }
 
-    fun get(victimId: UUID): PlayerDamageData? = history[victimId]
+    fun get(victimId: NamedUuid): PlayerDamageData? = history[victimId]
 
-    fun remove(victimId: UUID): PlayerDamageData? = history.remove(victimId)
+    fun remove(victimId: NamedUuid): PlayerDamageData? = history.remove(victimId)
 
-    fun clear(victimId: UUID) {
+    fun clear(victimId: NamedUuid) {
         history.remove(victimId)
     }
 }
 
 data class PlayerDamageData(
     var totalDamage: Float = 0f,
-    val damageByPlayer: MutableMap<String, Float> = mutableMapOf()
+    val damageByPlayer: MutableMap<NamedUuid, Float> = mutableMapOf()
 ) {
-    val sortedDamagers: List<Map.Entry<String, Float>>
+    val sortedDamagers: List<Map.Entry<NamedUuid, Float>>
         get() = damageByPlayer.entries.sortedByDescending { it.value }
 
-    val topDamager: Map.Entry<String, Float>?
+    val topDamager: Map.Entry<NamedUuid, Float>?
         get() = sortedDamagers.firstOrNull()
 }

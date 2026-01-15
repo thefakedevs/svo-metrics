@@ -10,6 +10,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
 import net.minecraftforge.fml.loading.FMLEnvironment
 import ru.lavafrai.svogame.metrics.config.MetricsConfig
 import ru.lavafrai.svogame.metrics.damage.DamageListener
+import ru.lavafrai.svogame.metrics.damage.DeathAnnouncerListener
 import ru.lavafrai.svogame.metrics.game.GameListener
 import ru.lavafrai.svogame.metrics.timeline.GameTimelineRecorder
 import ru.lavafrai.svogame.metrics.timeline.event.GameEndedEvent
@@ -50,6 +51,7 @@ class Metrics {
                     timelineRecorder?.record(event)
                 }
             ))
+        MinecraftForge.EVENT_BUS.register(DeathAnnouncerListener())
         MinecraftForge.EVENT_BUS.register(
             GameListener(
                 onGameStarted = { gameStarted(it.game) },
