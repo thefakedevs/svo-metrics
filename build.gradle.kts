@@ -37,8 +37,19 @@ val mod_id: String by project
 val mapping_channel: String by project
 val mapping_version: String by project
 
+fun getGitCommitHash(): String {
+    return try {
+        val stdout = providers.exec {
+            commandLine("git", "rev-parse", "--short", "HEAD")
+        }.standardOutput.asText.get()
+        stdout.trim()
+    } catch (_: Exception) {
+        "unknown"
+    }
+}
+
 group = mod_group_id
-version = mod_version
+version = "$mod_version-${getGitCommitHash()}"
 
 base {
     archivesName.set(mod_id)
