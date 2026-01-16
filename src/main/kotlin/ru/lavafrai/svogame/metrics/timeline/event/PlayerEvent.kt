@@ -29,6 +29,7 @@ data class PlayerDamageEvent(
 
     val damage: Float,
     val source: DamageSource,
+    val headshot: Boolean = false,
 ) : GameTimelineEvent()
 
 @Serializable

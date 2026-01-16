@@ -54,7 +54,8 @@ class DamageListener(
             source = DamageSource(
                 type = "gun",
                 weaponId = event.gunId.toString()
-            )
+            ),
+            headshot = event.isHeadShot
         )
         recordTimelineEvent(timelineEvent)
 
