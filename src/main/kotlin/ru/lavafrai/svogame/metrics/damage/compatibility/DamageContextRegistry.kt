@@ -7,7 +7,8 @@ data class WeaponDamageContext(
     val weaponId: String,
     val isHeadshot: Boolean,
     val sourceType: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val isSingleUse: Boolean = true
 )
 
 data class FatalWeaponContext(

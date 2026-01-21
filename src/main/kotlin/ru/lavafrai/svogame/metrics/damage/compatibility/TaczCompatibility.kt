@@ -14,7 +14,8 @@ class TaczCompatibility {
         DamageContextRegistry.putContext(entity, WeaponDamageContext(
             weaponId = event.gunId.toString(),
             isHeadshot = event.isHeadShot,
-            sourceType = "tacz:gun"
+            sourceType = "tacz:gun",
+            isSingleUse = false
         ))
     }
 }

@@ -14,6 +14,7 @@ import ru.lavafrai.svogame.metrics.api.FragType
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.metrics.damage.compatibility.DamageContextRegistry
 import ru.lavafrai.svogame.metrics.damage.compatibility.TaczCompatibility
+import ru.lavafrai.svogame.metrics.damage.compatibility.FatalWeaponContext
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
 import ru.lavafrai.svogame.metrics.timeline.event.GameTimelineEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerDamageEvent
@@ -44,8 +45,16 @@ class DamageListener(
         val amount = event.amount
         if (amount <= 0 || event.isCanceled) return
 
-        val specialWeaponContext = DamageContextRegistry.removeContext(victim)
-        val isSpecialDamage = specialWeaponContext != null && (System.currentTimeMillis() - specialWeaponContext.timestamp < 100)
+        var specialWeaponContext = DamageContextRegistry.getContext(victim)
+        if (specialWeaponContext != null && specialWeaponContext.isSingleUse) {
+            DamageContextRegistry.removeContext(victim)
+        }
+
+        if (specialWeaponContext != null && (System.currentTimeMillis() - specialWeaponContext.timestamp >= 500)) {
+            specialWeaponContext = null
+        }
+
+        val isSpecialDamage = specialWeaponContext != null
 
         val attacker = event.source.entity as? ServerPlayer
         val actualDamage = min(amount, victim.health)
@@ -55,7 +64,7 @@ class DamageListener(
             DamageSource(type = event.source.msgId, weaponId = null)
         }
 
-        if (victim.health - amount <= 0) {
+        if ((victim.health + victim.absorptionAmount) - amount <= 0) {
             if (damageSource.weaponId != null) {
                 DamageContextRegistry.setFatalWeapon(victim, damageSource.type, damageSource.weaponId)
             }
@@ -86,8 +95,18 @@ class DamageListener(
         val damageData = tracker.remove(victim.toNamedUuid()) ?: return
         val finalKillerEntity = event.source.entity as? ServerPlayer
 
-        val fatalWeaponContext = DamageContextRegistry.removeFatalWeapon(victim)
-        val isRecentFatal = fatalWeaponContext != null && (System.currentTimeMillis() - fatalWeaponContext.timestamp < 100)
+        var fatalWeaponContext = DamageContextRegistry.removeFatalWeapon(victim)
+        var isRecentFatal = fatalWeaponContext != null && (System.currentTimeMillis() - fatalWeaponContext.timestamp < 500)
+
+        if (!isRecentFatal) {
+            val genericContext = DamageContextRegistry.getContext(victim)
+            if (genericContext != null && (System.currentTimeMillis() - genericContext.timestamp < 500)) {
+                if (event.source.msgId.contains("tacz") || genericContext.sourceType.contains("tacz")) {
+                    fatalWeaponContext = FatalWeaponContext(genericContext.sourceType, genericContext.weaponId, genericContext.timestamp)
+                    isRecentFatal = true
+                }
+            }
+        }
 
         val source = if (isRecentFatal && fatalWeaponContext != null) {
             DamageSource(type = fatalWeaponContext.type, weaponId = fatalWeaponContext.weaponId)
