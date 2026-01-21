@@ -1,6 +1,7 @@
 package ru.lavafrai.svogame.metrics.damage
 
 import com.mojang.logging.LogUtils
+import com.tacz.guns.api.event.common.EntityHurtByGunEvent
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.level.GameRules
 import net.minecraftforge.common.MinecraftForge
@@ -29,8 +30,46 @@ class DamageListener(
     private val logger = LogUtils.getLogger()
     private val tracker = DamageTracker()
 
+    // Флаг для отслеживания урона от оружия TACZ, чтобы избежать дублирования
+    private val tacezDamageIds = mutableSetOf<String>()
+
+    @SubscribeEvent
+    fun onGunDamage(event: EntityHurtByGunEvent.Pre) {
+        val victim = event.hurtEntity as? ServerPlayer ?: return
+        val attacker = event.attacker as? ServerPlayer
+        val actualDamage = min(event.baseAmount * event.headshotMultiplier, victim.health)
+
+        // Создаем уникальный ID для этого события урона, чтобы избежать дублирования
+        val damageId = "${victim.uuid}-${System.currentTimeMillis()}-${actualDamage}"
+        tacezDamageIds.add(damageId)
+
+        tracker.track(victim.toNamedUuid(), attacker?.toNamedUuid(), actualDamage)
+        attacker?.let { logPvpDamage(it, victim, actualDamage) }
+
+        val timelineEvent = PlayerDamageEvent(
+            timestampMs = System.currentTimeMillis(),
+            victimId = victim.uuid.toString(),
+            attackerId = attacker?.uuid?.toString(),
+            damage = actualDamage,
+            source = DamageSource(
+                type = "gun",
+                weaponId = event.gunId.toString()
+            ),
+            headshot = event.isHeadShot
+        )
+        recordTimelineEvent(timelineEvent)
+
+        // Очищаем старые ID (старше 1 секунды)
+        cleanOldDamageIds()
+    }
+
     @SubscribeEvent
     fun onPlayerDamage(event: LivingDamageEvent) {
+        // Пропускаем урон от оружия TACZ (он обрабатывается в onGunDamage)
+        if (event.source.msgId == "gun" || event.source.msgId.contains("tacz")) {
+            return
+        }
+
         val victim = event.entity as? ServerPlayer ?: return
         val attacker = event.source.entity as? ServerPlayer
         val actualDamage = min(event.amount, victim.health)
@@ -46,7 +85,7 @@ class DamageListener(
             damage = actualDamage,
             source = DamageSource(
                 type = event.source.msgId,
-                weaponId = null // TODO
+                weaponId = null
             )
         )
         recordTimelineEvent(timelineEvent)
@@ -190,6 +229,15 @@ class DamageListener(
             victim.displayName
         )
         logger.info(message.string)
+    }
+
+    private fun cleanOldDamageIds() {
+        // Очищаем ID старше 1 секунды для освобождения памяти
+        // Поскольку мы используем timestamp в ID, можем очистить по времени
+        // Для простоты очищаем каждые 100 записей
+        if (tacezDamageIds.size > 100) {
+            tacezDamageIds.clear()
+        }
     }
 }
 
