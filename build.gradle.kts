@@ -96,7 +96,7 @@ dependencies {
     implementation("curse.maven:geckolib-388172:7025129")
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 
-    implementation("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-8534f90")
+    implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-da62325"))
     implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-8534f90")
 }
 
@@ -140,10 +140,9 @@ afterEvaluate {
     publishing {
         publications {
             create<MavenPublication>("minimalCurseLike") {
-                val reobfJar = tasks.named("reobfJar")
-                artifact(reobfJar.map { it.outputs.files.singleFile })
-
-                tasks.findByName("sourcesJar")?.let { artifact(it) }
+                artifact(tasks.named<Jar>("jar")) {
+                    builtBy(tasks.named("reobfJar"))
+                }
 
                 groupId = project.group.toString()
                 artifactId = base.archivesName.get()
