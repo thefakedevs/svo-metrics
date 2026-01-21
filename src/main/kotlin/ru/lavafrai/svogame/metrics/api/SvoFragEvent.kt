@@ -15,7 +15,7 @@ import ru.lavafrai.svogame.metrics.util.NamedUuid
  * - статистика урона от разных игроков
  * - топ дамагер (игрок нанесший больше всего урона)
  */
-class SvoFragEvent(
+data class SvoFragEvent(
     /** Игрок-жертва */
     val victim: ServerPlayer,
 

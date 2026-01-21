@@ -1,5 +1,6 @@
 package ru.lavafrai.svogame.metrics.damage
 
+import com.mojang.logging.LogUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.server.MinecraftServer
@@ -14,6 +15,8 @@ import ru.lavafrai.svogame.metrics.util.Translator
  * Формирует и отправляет сообщения о смерти игроков
  */
 class DeathAnnouncerListener {
+    private val LOGGER = LogUtils.getLogger()
+
     @SubscribeEvent
     fun onFrag(event: SvoFragEvent) {
         val message = buildDeathMessage(event)
