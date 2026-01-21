@@ -79,6 +79,11 @@ minecraft {
             }
         }
 
+        create("client") {
+            property("forge.enabledGameTestNamespaces", mod_id)
+            jvmArg("-Dgeckolib.disable_examples=true")
+        }
+
         create("server") {
             property("forge.enabledGameTestNamespaces", mod_id)
             args("--nogui")
@@ -93,7 +98,7 @@ dependencies {
 
     implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
     implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-ff6136f9c"))
-    implementation("curse.maven:geckolib-388172:7025129")
+    implementation(fg.deobf("curse.maven:geckolib-388172:7025129"))
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 
     implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-da62325"))

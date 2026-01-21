@@ -30,11 +30,11 @@ class Metrics {
     var timelineRecorder: GameTimelineRecorder? = null
 
     init {
-        if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
+        //if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
             initializeMod()
-        } else {
-            LOGGER.info("Metrics mod is disabled on client side.")
-        }
+        //} else {
+        //    LOGGER.info("Metrics mod is disabled on client side.")
+        //}
     }
 
     fun initializeMod() {
@@ -59,11 +59,13 @@ class Metrics {
                 onGameEnded = { gameEnded(it.game, it.winner) },
             )
         )
+        timelineRecorder = GameTimelineRecorder("nogame")
     }
 
     fun gameStarted(ongoingGame: OngoingGame) {
         LOGGER.info("Metrics mod associated with game: ${ongoingGame.gameId}")
         this.game = ongoingGame
+        timelineRecorder?.close()
         this.timelineRecorder = GameTimelineRecorder.restoreOrCreate(
             ongoingGame.gameId.toString(),
             ongoingGame,
@@ -73,6 +75,7 @@ class Metrics {
     fun gameResumed(ongoingGame: OngoingGame) {
         LOGGER.info("Metrics mod re-associated with game: ${ongoingGame.gameId}")
         this.game = ongoingGame
+        timelineRecorder?.close()
         this.timelineRecorder = GameTimelineRecorder.restoreOrCreate(
             ongoingGame.gameId.toString(),
             ongoingGame,
@@ -88,7 +91,8 @@ class Metrics {
         }
 
         val gameMetrics = timelineRecorder!!
-        timelineRecorder = null
+        timelineRecorder = GameTimelineRecorder("nogame")
+
         gameMetrics.record(GameEndedEvent(
             timestampMs = System.currentTimeMillis(),
             gameId = gameMetrics.gameId,

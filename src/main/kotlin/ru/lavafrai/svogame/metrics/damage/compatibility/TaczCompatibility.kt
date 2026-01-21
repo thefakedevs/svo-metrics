@@ -4,7 +4,7 @@ import com.tacz.guns.api.event.common.EntityHurtByGunEvent
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
 
-class TaczCompatibility {
+class TaczCompatibility: DamageCompatibilityLayer() {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     fun onGunDamage(event: EntityHurtByGunEvent.Pre) {
         if (event.isCanceled) return
@@ -15,7 +15,8 @@ class TaczCompatibility {
             weaponId = event.gunId.toString(),
             isHeadshot = event.isHeadShot,
             sourceType = "tacz:gun",
-            isSingleUse = false
+            isSingleUse = false,
+            acceptedDamageTypes = listOf("tacz:gun", "tacz.bullet")
         ))
     }
 }

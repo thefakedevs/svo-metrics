@@ -14,6 +14,8 @@ import ru.lavafrai.svogame.metrics.api.FragType
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.metrics.damage.compatibility.DamageContextRegistry
 import ru.lavafrai.svogame.metrics.damage.compatibility.TaczCompatibility
+import ru.lavafrai.svogame.metrics.damage.compatibility.SuperbWarfareCompatibility
+import ru.lavafrai.svogame.metrics.damage.compatibility.DamageCompatibilityLayer
 import ru.lavafrai.svogame.metrics.damage.compatibility.FatalWeaponContext
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
 import ru.lavafrai.svogame.metrics.timeline.event.GameTimelineEvent
@@ -32,10 +34,18 @@ class DamageListener(
 ) {
     private val logger = LogUtils.getLogger()
     private val tracker = DamageTracker()
+    private val compatibilityLayers = mutableListOf<DamageCompatibilityLayer>()
 
     init {
         try {
-            MinecraftForge.EVENT_BUS.register(TaczCompatibility())
+            val tacz = TaczCompatibility()
+            tacz.register()
+            compatibilityLayers.add(tacz)
+        } catch (_: Throwable) {}
+        try {
+            val superb = SuperbWarfareCompatibility()
+            superb.register()
+            compatibilityLayers.add(superb)
         } catch (_: Throwable) {}
     }
 
@@ -46,13 +56,33 @@ class DamageListener(
         if (amount <= 0 || event.isCanceled) return
 
         var specialWeaponContext = DamageContextRegistry.getContext(victim)
+
+        if (specialWeaponContext != null && specialWeaponContext.acceptedDamageTypes != null) {
+            // Not null assertion required by old compilators
+            val isContextValid = specialWeaponContext.acceptedDamageTypes!!.any { event.source.msgId.contains(it) }
+            if (!isContextValid) {
+                specialWeaponContext = null
+            }
+        }
+
         if (specialWeaponContext != null && specialWeaponContext.isSingleUse) {
             DamageContextRegistry.removeContext(victim)
         }
 
-        if (specialWeaponContext != null && (System.currentTimeMillis() - specialWeaponContext.timestamp >= 500)) {
-            specialWeaponContext = null
+        if (specialWeaponContext == null) {
+            for (layer in compatibilityLayers) {
+                val context = layer.resolve(event)
+                if (context != null) {
+                    specialWeaponContext = context
+                    break
+                }
+            }
         }
+
+        // Timeout is now handled by DamageContextRegistry (1000ms)
+        // if (specialWeaponContext != null && (System.currentTimeMillis() - specialWeaponContext.timestamp >= 500)) {
+        //    specialWeaponContext = null
+        // }
 
         val isSpecialDamage = specialWeaponContext != null
 
@@ -64,7 +94,7 @@ class DamageListener(
             DamageSource(type = event.source.msgId, weaponId = null)
         }
 
-        if ((victim.health + victim.absorptionAmount) - amount <= 0) {
+        if ((victim.health) - amount <= 0) {
             if (damageSource.weaponId != null) {
                 DamageContextRegistry.setFatalWeapon(victim, damageSource.type, damageSource.weaponId)
             }
@@ -96,12 +126,14 @@ class DamageListener(
         val finalKillerEntity = event.source.entity as? ServerPlayer
 
         var fatalWeaponContext = DamageContextRegistry.removeFatalWeapon(victim)
-        var isRecentFatal = fatalWeaponContext != null && (System.currentTimeMillis() - fatalWeaponContext.timestamp < 500)
+        // The registry handles timeout now (1000ms)
+        var isRecentFatal = fatalWeaponContext != null // && (System.currentTimeMillis() - fatalWeaponContext.timestamp < 500)
 
         if (!isRecentFatal) {
             val genericContext = DamageContextRegistry.getContext(victim)
-            if (genericContext != null && (System.currentTimeMillis() - genericContext.timestamp < 500)) {
-                if (event.source.msgId.contains("tacz") || genericContext.sourceType.contains("tacz")) {
+            // if (genericContext != null && (System.currentTimeMillis() - genericContext.timestamp < 500)) {
+            if (genericContext != null) {
+                if (event.source.msgId.contains("tacz") || genericContext.sourceType.contains("tacz") || genericContext.sourceType.contains("superbwarfare")) {
                     fatalWeaponContext = FatalWeaponContext(genericContext.sourceType, genericContext.weaponId, genericContext.timestamp)
                     isRecentFatal = true
                 }
