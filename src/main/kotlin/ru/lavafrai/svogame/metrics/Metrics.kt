@@ -7,9 +7,9 @@ import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
-import net.minecraftforge.fml.loading.FMLEnvironment
 import ru.lavafrai.svogame.metrics.config.MetricsConfig
 import ru.lavafrai.svogame.metrics.damage.DamageListener
+import ru.lavafrai.svogame.metrics.damage.DamageLogListener
 import ru.lavafrai.svogame.metrics.damage.DeathAnnouncerListener
 import ru.lavafrai.svogame.metrics.game.GameListener
 import ru.lavafrai.svogame.metrics.timeline.GameTimelineRecorder
@@ -41,17 +41,18 @@ class Metrics {
         instance = this
         MOD_BUS.addListener(this::commonSetup)
         MetricsConfig.register()
+        ModGameRules.register()
     }
 
-    private fun commonSetup(event: FMLCommonSetupEvent) {
+    private fun commonSetup(@Suppress("UNUSED_PARAMETER") event: FMLCommonSetupEvent) {
         LOGGER.info("Metrics mod started. API URL: ${MetricsConfig.API_URL.get()}")
         MinecraftForge.EVENT_BUS.register(
             DamageListener(
-                recordTimelineEvent = { event ->
-                    timelineRecorder?.record(event)
-                }
-            ))
+                recordTimelineEvent = { /* event -> timelineRecorder?.record(event) */ }
+            )) // recordTimelineEvent is no longer used by DamageListener but param is required
         MinecraftForge.EVENT_BUS.register(DeathAnnouncerListener())
+        MinecraftForge.EVENT_BUS.register(TimelineLogListener { timelineRecorder })
+        MinecraftForge.EVENT_BUS.register(DamageLogListener())
         MinecraftForge.EVENT_BUS.register(
             GameListener(
                 onGameStarted = { gameStarted(it.game) },
@@ -82,7 +83,7 @@ class Metrics {
         )
     }
 
-    fun gameEnded(ongoingGame: OngoingGame, winner: SvoTeam?) {
+    fun gameEnded(@Suppress("UNUSED_PARAMETER") ongoingGame: OngoingGame, winner: SvoTeam?) {
         LOGGER.info("Metrics mod disassociating from game: ${game?.gameId}")
         this.game = null
         if (timelineRecorder == null) {
@@ -101,6 +102,7 @@ class Metrics {
         gameMetrics.close()
     }
 
+    @Suppress("unused")
     suspend fun finalizeGameMetrics() {
         TODO()
     }

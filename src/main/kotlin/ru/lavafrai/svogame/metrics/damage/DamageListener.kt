@@ -10,8 +10,10 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.event.server.ServerStartingEvent
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
+import ru.lavafrai.svogame.metrics.ModGameRules
 import ru.lavafrai.svogame.metrics.api.FragType
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
+import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
 import ru.lavafrai.svogame.metrics.damage.compatibility.DamageContextRegistry
 import ru.lavafrai.svogame.metrics.damage.compatibility.TaczCompatibility
 import ru.lavafrai.svogame.metrics.damage.compatibility.SuperbWarfareCompatibility
@@ -19,8 +21,6 @@ import ru.lavafrai.svogame.metrics.damage.compatibility.DamageCompatibilityLayer
 import ru.lavafrai.svogame.metrics.damage.compatibility.FatalWeaponContext
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
 import ru.lavafrai.svogame.metrics.timeline.event.GameTimelineEvent
-import ru.lavafrai.svogame.metrics.timeline.event.PlayerDamageEvent
-import ru.lavafrai.svogame.metrics.timeline.event.PlayerDeathEvent
 import ru.lavafrai.svogame.metrics.util.NamedUuid
 import ru.lavafrai.svogame.metrics.util.Translator
 import ru.lavafrai.svogame.metrics.util.toNamedUuid
@@ -94,29 +94,29 @@ class DamageListener(
             DamageSource(type = event.source.msgId, weaponId = null)
         }
 
+        val isHeadshot = isSpecialDamage && specialWeaponContext?.isHeadshot == true
+
+        MinecraftForge.EVENT_BUS.post(SvoDamageEvent(
+            victim = victim,
+            attacker = attacker,
+            amount = actualDamage,
+            sourceType = damageSource.type,
+            weaponId = damageSource.weaponId,
+            isHeadshot = isHeadshot,
+            timestampMs = System.currentTimeMillis()
+        ))
+
         if ((victim.health) - amount <= 0) {
             if (damageSource.weaponId != null) {
                 DamageContextRegistry.setFatalWeapon(victim, damageSource.type, damageSource.weaponId)
             }
         }
 
-        val isHeadshot = isSpecialDamage && specialWeaponContext!!.isHeadshot
         tracker.track(victim.toNamedUuid(), attacker?.toNamedUuid(), actualDamage)
 
         attacker?.let {
             logPvpDamage(it, victim, actualDamage)
         }
-
-        val timelineEvent = PlayerDamageEvent(
-            timestampMs = System.currentTimeMillis(),
-            victimId = victim.uuid.toString(),
-            attackerId = attacker?.uuid?.toString(),
-            damage = actualDamage,
-            source = damageSource,
-            headshot = isHeadshot
-        )
-        logger.info("Recording PlayerDamageEvent: $timelineEvent")
-        recordTimelineEvent(timelineEvent)
     }
 
     @SubscribeEvent
@@ -140,19 +140,6 @@ class DamageListener(
             }
         }
 
-        val source = if (isRecentFatal && fatalWeaponContext != null) {
-            DamageSource(type = fatalWeaponContext.type, weaponId = fatalWeaponContext.weaponId)
-        } else {
-            DamageSource(type = event.source.msgId, weaponId = null)
-        }
-        val timelineEvent = PlayerDeathEvent(
-            timestampMs = System.currentTimeMillis(),
-            victimId = victim.uuid.toString(),
-            killerId = finalKillerEntity?.stringUUID,
-            finalDamage = damageData.totalDamage,
-            source = source
-        )
-        recordTimelineEvent(timelineEvent)
 
         val fragType = resolveFragType(victim, finalKillerEntity, damageData.topDamager, damageData.sortedDamagers)
         val creditedKiller = resolveCreditedKiller(fragType)
@@ -163,6 +150,7 @@ class DamageListener(
             killer = finalKillerEntity,
             totalDamage = damageData.totalDamage,
             damageSourceType = event.source,
+            sourceType = if (isRecentFatal && fatalWeaponContext != null) fatalWeaponContext.type else event.source.msgId,
             weaponId = if (isRecentFatal) fatalWeaponContext?.weaponId else null,
             damageData = damageData,
             sortedDamagers = damageData.sortedDamagers,

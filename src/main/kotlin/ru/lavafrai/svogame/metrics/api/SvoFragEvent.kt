@@ -28,6 +28,9 @@ data class SvoFragEvent(
     /** Тип источника урона, убивший игрокаб последний полученный урон */
     val damageSourceType: DamageSource,
 
+    /** Строковый идентификатор типа урона (может быть уточнен контекстом, например tacz:gun вместо tacz.bullet) */
+    val sourceType: String,
+
     /** ID оружия (если применимо, может быть null) */
     val weaponId: String?,
 
@@ -79,4 +82,3 @@ sealed class FragType {
      */
     data object Environment : FragType()
 }
-

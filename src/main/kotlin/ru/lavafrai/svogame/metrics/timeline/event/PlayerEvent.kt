@@ -40,7 +40,7 @@ data class PlayerDeathEvent(
     val victimId: String,
     val killerId: String? = null,
 
-    val finalDamage: Float,
+    val totalDamage: Float,
     val source: DamageSource,
 ) : GameTimelineEvent()
 
