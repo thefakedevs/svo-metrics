@@ -92,12 +92,12 @@ dependencies {
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
     implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
-    implementation(fg.deobf("curse.maven:superb-warfare-1218165:6982132"))
+    implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-ff6136f9c"))
     implementation("curse.maven:geckolib-388172:7025129")
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 
-    implementation("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-55b1736")
-    implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-55b1736")
+    implementation("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-8534f90")
+    implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-8534f90")
 }
 
 tasks.withType<ProcessResources> {
@@ -138,12 +138,23 @@ tasks.withType<Jar> {
 
 publishing {
     publications {
-        create<MavenPublication>("mavenJava") {
-            from(components["java"])
+        create<MavenPublication>("minimalCurseLike") {
+            artifact(tasks.named("jar").get())
+            tasks.findByName("sourcesJar")?.let { artifact(it) }
 
             groupId = project.group.toString()
             artifactId = base.archivesName.get()
             version = project.version.toString()
+
+            pom.withXml {
+                val root = asNode()
+                root.children().clear()
+
+                root.appendNode("modelVersion", "4.0.0")
+                root.appendNode("groupId", groupId)
+                root.appendNode("artifactId", artifactId)
+                root.appendNode("version", version)
+            }
         }
     }
 
