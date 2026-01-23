@@ -97,7 +97,7 @@ dependencies {
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
     implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
-    implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-ff6136f9c"))
+    implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-c7570ac14"))
     implementation(fg.deobf("curse.maven:geckolib-388172:7025129"))
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 

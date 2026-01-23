@@ -17,6 +17,9 @@ import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
 import ru.lavafrai.svogame.metrics.damage.compatibility.DamageContextRegistry
 import ru.lavafrai.svogame.metrics.damage.compatibility.TaczCompatibility
 import ru.lavafrai.svogame.metrics.damage.compatibility.SuperbWarfareCompatibility
+import ru.lavafrai.svogame.metrics.damage.compatibility.SuperbWarfareWeaponHandler
+import ru.lavafrai.svogame.metrics.damage.compatibility.SuperbWarfareUniversalHandler
+import ru.lavafrai.svogame.metrics.damage.compatibility.VehicleDamageHandler
 import ru.lavafrai.svogame.metrics.damage.compatibility.DamageCompatibilityLayer
 import ru.lavafrai.svogame.metrics.damage.compatibility.FatalWeaponContext
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
@@ -46,6 +49,21 @@ class DamageListener(
             val superb = SuperbWarfareCompatibility()
             superb.register()
             compatibilityLayers.add(superb)
+        } catch (_: Throwable) {}
+        try {
+            val weaponHandler = SuperbWarfareWeaponHandler()
+            weaponHandler.register()
+            compatibilityLayers.add(weaponHandler)
+        } catch (_: Throwable) {}
+        try {
+            val vehicleHandler = VehicleDamageHandler()
+            vehicleHandler.register()
+            compatibilityLayers.add(vehicleHandler)
+        } catch (_: Throwable) {}
+        try {
+            val universalHandler = SuperbWarfareUniversalHandler()
+            universalHandler.register()
+            compatibilityLayers.add(universalHandler)
         } catch (_: Throwable) {}
     }
 
