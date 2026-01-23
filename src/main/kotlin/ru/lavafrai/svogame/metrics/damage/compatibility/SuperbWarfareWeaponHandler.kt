@@ -131,12 +131,53 @@ class SuperbWarfareWeaponHandler : DamageCompatibilityLayer() {
 
     /**
      * Получает ID оружия из сущности, если возможно
+     * Проверяет, выпущен ли снаряд техникой
      */
     private fun getWeaponIdFromEntity(entity: Entity?): String? {
         if (entity == null) return null
 
-        val entityType = entity.type
-        val registryName = ForgeRegistries.ENTITY_TYPES.getKey(entityType)
-        return registryName?.toString()
+        try {
+            // Сначала пытаемся получить владельца снаряда
+            val getOwnerMethod = entity.javaClass.getDeclaredMethod("getOwner")
+            val owner = getOwnerMethod.invoke(entity) as? Entity
+
+            if (owner != null) {
+                // Проверяем, является ли владелец техникой
+                if (isVehicleEntity(owner)) {
+                    // Возвращаем ID техники
+                    val vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(owner.type)?.toString()
+                    return vehicleId
+                } else if (owner.vehicle != null && isVehicleEntity(owner.vehicle!!)) {
+                    // Владелец находится в технике - возвращаем ID техники
+                    val vehicle = owner.vehicle!!
+                    val vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type)?.toString()
+                    return vehicleId
+                }
+            }
+
+            // Если владелец не техника или его нет - возвращаем ID сущности
+            val entityType = entity.type
+            val registryName = ForgeRegistries.ENTITY_TYPES.getKey(entityType)
+            return registryName?.toString()
+
+        } catch (e: Exception) {
+            // При ошибках рефлексии возвращаем обычный ID сущности
+            val entityType = entity.type
+            val registryName = ForgeRegistries.ENTITY_TYPES.getKey(entityType)
+            return registryName?.toString()
+        }
+    }
+
+    /**
+     * Проверяет, является ли сущность техникой SuperbWarfare или его аддонов
+     */
+    private fun isVehicleEntity(entity: Entity): Boolean {
+        return try {
+            // Проверка через рефлексию на наследование от VehicleEntity
+            val vehicleEntityClass = Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
+            vehicleEntityClass.isInstance(entity)
+        } catch (e: Exception) {
+            false
+        }
     }
 }

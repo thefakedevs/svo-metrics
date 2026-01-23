@@ -1,17 +1,26 @@
 package ru.lavafrai.svogame.metrics.damage.compatibility
 
+import com.mojang.logging.LogUtils
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraftforge.event.entity.living.LivingDamageEvent
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.svogame.metrics.api.SvoVehicleDamageEvent
 
 /**
- * Обработчик урона от/по технике SuperbWarfare
- * Использует динамическое определение техники через рефлексию
+ * Обработчик урона от техники SuperbWarfare к игрокам.
+ *
+ * Этот обработчик отвечает за:
+ * 1. Регистрацию контекста урона, когда игрок получает урон ОТ техники
+ * 2. Регистрацию контекста урона, когда игрок стреляет ИЗ техники
+ *
+ * Для урона ПО технике используется mixin (VehicleEntityMixin) и
+ * публикуется отдельное событие SvoVehicleDamageEvent.
  */
 class VehicleDamageHandler : DamageCompatibilityLayer() {
+    private val logger = LogUtils.getLogger()
 
     // Кеш для оптимизации проверок
     private val vehicleEntityClass: Class<*>? by lazy {
@@ -22,16 +31,12 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
         }
     }
 
-    private val vehicleTypeEnum: Class<*>? by lazy {
-        try {
-            Class.forName("com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType")
-        } catch (e: ClassNotFoundException) {
-            null
-        }
-    }
-
+    /**
+     * Обрабатывает урон ОТ техники к игрокам.
+     * Регистрирует контекст для последующего использования в DamageListener.
+     */
     @SubscribeEvent(priority = EventPriority.HIGH)
-    fun onVehicleDamage(event: LivingDamageEvent) {
+    fun onLivingDamageFromVehicle(event: LivingDamageEvent) {
         if (event.isCanceled) return
 
         val source = event.source
@@ -39,7 +44,7 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
         val attacker = source.entity
         val victim = event.entity
 
-        // Урон ОТ техники
+        // Проверяем различные сценарии урона от техники
         when {
             // Прямой урон от техники (наезд)
             directEntity != null && isVehicleEntity(directEntity) -> {
@@ -51,22 +56,28 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
                 handleVehicleMountedDamage(attacker.vehicle!!, victim, event)
             }
 
-            // Урон ПО технике (когда жертва - игрок в технике)
-            victim is ServerPlayer && victim.vehicle != null && isVehicleEntity(victim.vehicle!!) -> {
-                handleDamageToVehicleOccupant(victim.vehicle!!, victim, event)
+            // Снаряд выпущен техникой (проверяем владельца снаряда)
+            directEntity != null -> {
+                val projectileOwner = getProjectileOwner(directEntity)
+                if (projectileOwner != null && isVehicleEntity(projectileOwner)) {
+                    handleVehicleProjectileDamage(projectileOwner, directEntity, victim, event)
+                } else if (projectileOwner?.vehicle != null && isVehicleEntity(projectileOwner.vehicle!!)) {
+                    handleVehicleMountedDamage(projectileOwner.vehicle!!, victim, event)
+                }
             }
         }
     }
 
     /**
-     * Обрабатывает урон от наезда техники
+     * Обрабатывает урон от наезда техники.
      */
     private fun handleVehicleStrikeDamage(vehicle: Entity, victim: Entity) {
         val weaponId = getVehicleId(vehicle)
+        val vehicleType = getVehicleType(vehicle)
 
-        val context = createVehicleContext(
-            vehicle = vehicle,
-            weaponId = weaponId,
+        val context = WeaponDamageContext(
+            weaponId = if (vehicleType != null) "$weaponId:$vehicleType" else weaponId,
+            isHeadshot = false,
             sourceType = "superbwarfare:vehicle_strike",
             isSingleUse = false,
             acceptedDamageTypes = listOf("superbwarfare:vehicle_strike")
@@ -76,32 +87,38 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
     }
 
     /**
-     * Обрабатывает урон от игрока, использующего оружие техники
+     * Обрабатывает урон от игрока, использующего оружие техники.
      */
     private fun handleVehicleMountedDamage(vehicle: Entity, victim: Entity, event: LivingDamageEvent) {
-        val weaponId = getVehicleId(vehicle)
+        val vehicleId = getVehicleId(vehicle)
+        val vehicleType = getVehicleType(vehicle)
         val damageType = event.source.msgId
 
-        // Определяем тип оружия техники
-        val weaponType = when {
+        // Определяем тип оружия техники на основе типа урона
+        val weaponSuffix = when {
             damageType.contains("gunfire") -> "main_gun"
             damageType.contains("laser") -> "laser_system"
-            damageType.contains("projectile") -> "cannon"
+            damageType.contains("projectile") || damageType.contains("explosion") -> "cannon"
             else -> "mounted_weapon"
         }
 
-        val context = createVehicleContext(
-            vehicle = vehicle,
-            weaponId = "$weaponId:$weaponType",
-            sourceType = "superbwarfare:vehicle_weapon",
+        val baseId = if (vehicleType != null) "$vehicleId:$vehicleType" else vehicleId
+
+        val context = WeaponDamageContext(
+            weaponId = "$baseId:$weaponSuffix",
             isHeadshot = damageType.contains("headshot"),
+            sourceType = "superbwarfare:vehicle_weapon",
             isSingleUse = false,
             acceptedDamageTypes = listOf(
                 "superbwarfare:gunfire",
                 "superbwarfare:gunfire_headshot",
+                "superbwarfare:gunfire_absolute",
+                "superbwarfare:gunfire_headshot_absolute",
                 "superbwarfare:laser",
                 "superbwarfare:laser_headshot",
-                "superbwarfare:projectile_hit"
+                "superbwarfare:projectile_hit",
+                "superbwarfare:projectile_explosion",
+                "superbwarfare:custom_explosion"
             )
         )
 
@@ -109,56 +126,72 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
     }
 
     /**
-     * Обрабатывает урон по игроку в технике
+     * Обрабатывает урон от снаряда, выпущенного техникой напрямую.
      */
-    private fun handleDamageToVehicleOccupant(vehicle: Entity, victim: ServerPlayer, event: LivingDamageEvent) {
-        // Регистрируем контекст для отслеживания урона по технике
+    private fun handleVehicleProjectileDamage(
+        vehicle: Entity,
+        projectile: Entity,
+        victim: Entity,
+        event: LivingDamageEvent
+    ) {
         val vehicleId = getVehicleId(vehicle)
+        val vehicleType = getVehicleType(vehicle)
+        val projectileId = ForgeRegistries.ENTITY_TYPES.getKey(projectile.type)?.toString()
         val damageType = event.source.msgId
 
-        val context = createVehicleContext(
-            vehicle = vehicle,
-            weaponId = "vehicle_damage:$vehicleId",
-            sourceType = "superbwarfare:damage_to_vehicle",
+        val baseId = if (vehicleType != null) "$vehicleId:$vehicleType" else vehicleId
+
+        val context = WeaponDamageContext(
+            weaponId = if (projectileId != null) "$baseId:$projectileId" else baseId,
+            isHeadshot = damageType.contains("headshot"),
+            sourceType = "superbwarfare:vehicle_projectile",
             isSingleUse = true,
-            acceptedDamageTypes = listOf(damageType)
+            acceptedDamageTypes = listOf(
+                "superbwarfare:projectile_hit",
+                "superbwarfare:projectile_explosion",
+                "superbwarfare:custom_explosion",
+                "superbwarfare:gunfire",
+                "superbwarfare:gunfire_headshot"
+            )
         )
 
         DamageContextRegistry.putContext(victim, context)
     }
 
     /**
-     * Проверяет, является ли сущность транспортным средством SuperbWarfare
-     * Использует рефлексию для динамической проверки
+     * Проверяет, является ли сущность техникой SuperbWarfare.
      */
     private fun isVehicleEntity(entity: Entity): Boolean {
         val vehicleClass = vehicleEntityClass ?: return false
-
         return try {
             vehicleClass.isInstance(entity)
         } catch (e: Exception) {
-            // Fallback: проверяем по пакету и имени класса
-            val packageName = entity.javaClass.packageName
-            val simpleName = entity.javaClass.simpleName
-
-            packageName.contains("superbwarfare") &&
-            packageName.contains("vehicle") &&
-            simpleName.endsWith("Entity")
+            false
         }
     }
 
     /**
-     * Получает тип техники из мода SuperbWarfare динамически
+     * Получает владельца снаряда через рефлексию.
      */
-    private fun getVehicleTypeFromMod(vehicle: Entity): String? {
+    private fun getProjectileOwner(projectile: Entity): Entity? {
+        return try {
+            val getOwnerMethod = projectile.javaClass.getMethod("getOwner")
+            getOwnerMethod.invoke(projectile) as? Entity
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Получает тип техники через рефлексию.
+     */
+    private fun getVehicleType(vehicle: Entity): String? {
         return try {
             val vehicleClass = vehicleEntityClass ?: return null
             if (!vehicleClass.isInstance(vehicle)) return null
 
             val getVehicleTypeMethod = vehicleClass.getDeclaredMethod("getVehicleType")
             val vehicleTypeInstance = getVehicleTypeMethod.invoke(vehicle)
-
-            // Получаем строковое представление enum
             vehicleTypeInstance?.toString()?.lowercase()
         } catch (e: Exception) {
             null
@@ -166,95 +199,10 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
     }
 
     /**
-     * Получает расширенную информацию о технике из мода
-     */
-    private fun getVehicleExtendedInfo(vehicle: Entity): Map<String, Any?> {
-        val info = mutableMapOf<String, Any?>()
-
-        try {
-            val vehicleClass = vehicleEntityClass ?: return info
-            if (!vehicleClass.isInstance(vehicle)) return info
-
-            // Пытаемся получить различные свойства техники через рефлексию
-            val methods = vehicleClass.declaredMethods
-
-            for (method in methods) {
-                when (method.name) {
-                    "getVehicleType" -> {
-                        try {
-                            val type = method.invoke(vehicle)
-                            info["type"] = type?.toString()?.lowercase()
-                        } catch (e: Exception) { /* ignore */ }
-                    }
-                    "getMaxHealth" -> {
-                        try {
-                            info["maxHealth"] = method.invoke(vehicle)
-                        } catch (e: Exception) { /* ignore */ }
-                    }
-                    "data" -> {
-                        try {
-                            val data = method.invoke(vehicle)
-                            info["data"] = data
-                        } catch (e: Exception) { /* ignore */ }
-                    }
-                }
-            }
-
-        } catch (e: Exception) {
-            // Игнорируем ошибки рефлексии
-        }
-
-        return info
-    }
-
-    /**
-     * Получает идентификатор техники с дополнительной информацией
+     * Получает ID техники из реестра.
      */
     private fun getVehicleId(vehicle: Entity): String {
-        val entityType = vehicle.type
-        val registryName = ForgeRegistries.ENTITY_TYPES.getKey(entityType)
-        val baseId = registryName?.toString() ?: "superbwarfare:unknown_vehicle"
-
-        // Пытаемся получить тип техники из мода
-        val vehicleType = getVehicleTypeFromMod(vehicle)
-
-        return if (vehicleType != null) {
-            "$baseId:$vehicleType"
-        } else {
-            baseId
-        }
-    }
-
-    /**
-     * Создает контекст с расширенной информацией о технике
-     */
-    private fun createVehicleContext(
-        vehicle: Entity,
-        weaponId: String,
-        sourceType: String,
-        isHeadshot: Boolean = false,
-        isSingleUse: Boolean = false,
-        acceptedDamageTypes: List<String> = emptyList()
-    ): WeaponDamageContext {
-
-        val extendedInfo = getVehicleExtendedInfo(vehicle)
-        val vehicleType = extendedInfo["type"] as? String ?: "unknown"
-
-        // Формируем расширенный ID с типом техники
-        val finalWeaponId = if (weaponId.contains(":") && !weaponId.endsWith(vehicleType)) {
-            "$weaponId:$vehicleType"
-        } else if (!weaponId.contains(vehicleType)) {
-            "$weaponId:$vehicleType"
-        } else {
-            weaponId
-        }
-
-        return WeaponDamageContext(
-            weaponId = finalWeaponId,
-            isHeadshot = isHeadshot,
-            sourceType = sourceType,
-            isSingleUse = isSingleUse,
-            acceptedDamageTypes = acceptedDamageTypes
-        )
+        return ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type)?.toString()
+            ?: "superbwarfare:unknown_vehicle"
     }
 }

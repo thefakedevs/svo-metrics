@@ -37,11 +37,41 @@ class SuperbWarfareUniversalHandler : DamageCompatibilityLayer() {
     }
 
     /**
-     * Проверяет, принадлежит ли сущность моду SuperbWarfare
+     * Проверяет, принадлежит ли сущность моду SuperbWarfare или его аддонам
      */
     private fun isSuperbWarfareEntity(entity: Entity): Boolean {
         val packageName = entity.javaClass.packageName
-        return packageName.contains("superbwarfare") && packageName.contains("entity")
+
+        // Проверка 1: Оригинальный SuperbWarfare
+        if (packageName.contains("superbwarfare") && packageName.contains("entity")) {
+            return true
+        }
+
+        // Проверка 2: Аддоны, которые наследуют от SuperbWarfare классов
+        return try {
+            val entityClass = entity.javaClass
+
+            // Проверяем, наследует ли от классов SuperbWarfare
+            var currentClass: Class<*>? = entityClass
+            while (currentClass != null) {
+                val className = currentClass.name
+                if (className.contains("superbwarfare", ignoreCase = true)) {
+                    return true
+                }
+
+                // Проверяем интерфейсы
+                for (interfaceClass in currentClass.interfaces) {
+                    if (interfaceClass.packageName.contains("superbwarfare")) {
+                        return true
+                    }
+                }
+
+                currentClass = currentClass.superclass
+            }
+            false
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /**
@@ -49,11 +79,14 @@ class SuperbWarfareUniversalHandler : DamageCompatibilityLayer() {
      */
     private fun createUniversalContext(entity: Entity, damageType: String): WeaponDamageContext? {
         val entityType = entity.type
-        val registryName = ForgeRegistries.ENTITY_TYPES.getKey(entityType)?.toString()
+        val baseRegistryName = ForgeRegistries.ENTITY_TYPES.getKey(entityType)?.toString()
             ?: return null
 
         val simpleName = entity.javaClass.simpleName
         val packageName = entity.javaClass.packageName
+
+        // Определяем реальный источник урона (техника или снаряд)
+        val actualWeaponId = getActualWeaponId(entity, baseRegistryName)
 
         // Определяем категорию сущности по пакету и имени класса
         val category = when {
@@ -110,7 +143,7 @@ class SuperbWarfareUniversalHandler : DamageCompatibilityLayer() {
         entityTypeCache[simpleName] = category
 
         return WeaponDamageContext(
-            weaponId = registryName,
+            weaponId = actualWeaponId,
             isHeadshot = isHeadshot,
             sourceType = sourceType,
             isSingleUse = isSingleUse,
@@ -162,5 +195,51 @@ class SuperbWarfareUniversalHandler : DamageCompatibilityLayer() {
      */
     fun clearCache() {
         entityTypeCache.clear()
+    }
+
+    /**
+     * Проверяет, является ли сущность техникой SuperbWarfare или его аддонов
+     */
+    private fun isVehicleEntity(entity: Entity): Boolean {
+        return try {
+            // Проверка через рефлексию на наследование от VehicleEntity
+            val vehicleEntityClass = Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
+            vehicleEntityClass.isInstance(entity)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Определяет реальный ID оружия - если снаряд выпущен техникой, возвращает ID техники,
+     * иначе возвращает ID снаряда
+     */
+    private fun getActualWeaponId(projectileEntity: Entity, fallbackWeaponId: String): String {
+        return try {
+            // Пытаемся получить владельца снаряда через рефлексию
+            val getOwnerMethod = projectileEntity.javaClass.getDeclaredMethod("getOwner")
+            val owner = getOwnerMethod.invoke(projectileEntity) as? Entity
+
+            if (owner != null) {
+                // Проверяем, является ли владелец техникой
+                if (isVehicleEntity(owner)) {
+                    // Возвращаем ID техники
+                    val vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(owner.type)?.toString()
+                    return vehicleId ?: fallbackWeaponId
+                } else if (owner.vehicle != null && isVehicleEntity(owner.vehicle!!)) {
+                    // Владелец находится в технике - возвращаем ID техники
+                    val vehicle = owner.vehicle!!
+                    val vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type)?.toString()
+                    return vehicleId ?: fallbackWeaponId
+                }
+            }
+
+            // Если владелец не техника или его нет - возвращаем ID снаряда
+            return fallbackWeaponId
+
+        } catch (e: Exception) {
+            // При ошибках рефлексии возвращаем fallback
+            return fallbackWeaponId
+        }
     }
 }

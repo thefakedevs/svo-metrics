@@ -14,6 +14,23 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
         }
     }
 
+    // Кеш для проверки снарядов
+    private val fastThrowableProjectileClass: Class<*>? by lazy {
+        try {
+            Class.forName("com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile")
+        } catch (e: ClassNotFoundException) {
+            null
+        }
+    }
+
+    private val missileProjectileClass: Class<*>? by lazy {
+        try {
+            Class.forName("com.atsuishio.superbwarfare.entity.projectile.MissileProjectile")
+        } catch (e: ClassNotFoundException) {
+            null
+        }
+    }
+
     override fun resolve(event: LivingDamageEvent): WeaponDamageContext? {
         val source = event.source
         val directEntity = source.directEntity
@@ -24,65 +41,20 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
             val entitySimpleName = directEntity.javaClass.simpleName
             val weaponId = ForgeRegistries.ENTITY_TYPES.getKey(directEntity.type)?.toString()
 
+            // Проверяем, выпущен ли снаряд техникой
+            val actualWeaponId = getActualWeaponId(directEntity, weaponId)
+
             return when {
-                // Ручная граната
-                entitySimpleName == "HandGrenadeEntity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:hand_grenade",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:grenade",
-                        isSingleUse = true
-                    )
+                // Проверяем по базовым классам вместо хардкода
+                isFastThrowableProjectile(directEntity) -> {
+                    createProjectileContext(entitySimpleName, actualWeaponId, weaponId, damageType)
                 }
 
-                // Снаряды различных калибров
-                entitySimpleName == "CannonShellEntity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:cannon_shell",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:artillery",
-                        isSingleUse = true
-                    )
+                isMissileProjectile(directEntity) -> {
+                    createMissileContext(entitySimpleName, actualWeaponId, weaponId, damageType)
                 }
 
-                entitySimpleName == "SmallCannonShellEntity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:small_cannon_shell",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:small_artillery",
-                        isSingleUse = true
-                    )
-                }
-
-                // Ракеты и ракетные снаряды
-                entitySimpleName == "SmallRocketEntity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:small_rocket",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:rocket",
-                        isSingleUse = true
-                    )
-                }
-
-                entitySimpleName == "Ru9m336MissileEntity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:ru9m336_missile",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:missile",
-                        isSingleUse = true
-                    )
-                }
-
-                entitySimpleName == "Agm65Entity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:agm65",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:guided_missile",
-                        isSingleUse = true
-                    )
-                }
-
-                // Мины
+                // Мины (у них нет базового класса снарядов)
                 entitySimpleName == "Tm62Entity" -> {
                     WeaponDamageContext(
                         weaponId = weaponId ?: "superbwarfare:tm62_mine",
@@ -128,27 +100,6 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
                     )
                 }
 
-                // Лазерные сущности
-                entitySimpleName.contains("Laser") -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:laser",
-                        isHeadshot = damageType.contains("headshot"),
-                        sourceType = "superbwarfare:laser",
-                        isSingleUse = false,
-                        acceptedDamageTypes = listOf("superbwarfare:laser", "superbwarfare:laser_headshot", "superbwarfare:laser_static")
-                    )
-                }
-
-                // Дымовые гранаты и декой
-                entitySimpleName == "SmokeDecoyEntity" -> {
-                    WeaponDamageContext(
-                        weaponId = weaponId ?: "superbwarfare:smoke_decoy",
-                        isHeadshot = false,
-                        sourceType = "superbwarfare:smoke",
-                        isSingleUse = true
-                    )
-                }
-
                 // Дроны
                 entitySimpleName == "DroneEntity" -> {
                     WeaponDamageContext(
@@ -161,7 +112,6 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
 
                 // Техника - динамическая проверка
                 isVehicleEntity(directEntity) -> {
-                    val vehicleTypeInfo = getVehicleTypeFromEntity(directEntity)
                     WeaponDamageContext(
                         weaponId = weaponId ?: "superbwarfare:vehicle",
                         isHeadshot = false,
@@ -324,18 +274,129 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
     }
 
     /**
-     * Проверяет, является ли сущность транспортным средством SuperbWarfare динамически
+     * Проверяет, является ли сущность транспортным средством SuperbWarfare или его аддонов
      */
     private fun isVehicleEntity(entity: net.minecraft.world.entity.Entity): Boolean {
         val vehicleClass = vehicleEntityClass ?: return false
 
         return try {
+            // Простая проверка через instanceof - если наследует от VehicleEntity, то это техника
             vehicleClass.isInstance(entity)
         } catch (e: Exception) {
-            // Fallback: проверяем по пакету
-            val packageName = entity.javaClass.packageName
-            packageName.contains("superbwarfare") && packageName.contains("vehicle")
+            false
         }
+    }
+
+    /**
+     * Проверяет, является ли сущность снарядом FastThrowableProjectile
+     */
+    private fun isFastThrowableProjectile(entity: net.minecraft.world.entity.Entity): Boolean {
+        val projectileClass = fastThrowableProjectileClass ?: return false
+
+        return try {
+            projectileClass.isInstance(entity)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Проверяет, является ли сущность ракетой MissileProjectile
+     */
+    private fun isMissileProjectile(entity: net.minecraft.world.entity.Entity): Boolean {
+        val missileClass = missileProjectileClass ?: return false
+
+        return try {
+            missileClass.isInstance(entity)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Создает контекст для снарядов FastThrowableProjectile
+     */
+    private fun createProjectileContext(simpleName: String, actualWeaponId: String?, fallbackId: String?, damageType: String): WeaponDamageContext {
+        return when {
+            // Артиллерийские снаряды
+            simpleName.contains("Shell", ignoreCase = true) -> {
+                val sourceType = if (simpleName.contains("Small")) "superbwarfare:small_artillery" else "superbwarfare:artillery"
+                WeaponDamageContext(
+                    weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:artillery_shell",
+                    isHeadshot = false,
+                    sourceType = sourceType,
+                    isSingleUse = true
+                )
+            }
+
+            // Гранаты
+            simpleName.contains("Grenade", ignoreCase = true) -> {
+                WeaponDamageContext(
+                    weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:grenade",
+                    isHeadshot = false,
+                    sourceType = "superbwarfare:grenade",
+                    isSingleUse = true
+                )
+            }
+
+            // Ракеты
+            simpleName.contains("Rocket", ignoreCase = true) -> {
+                WeaponDamageContext(
+                    weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:rocket",
+                    isHeadshot = false,
+                    sourceType = "superbwarfare:rocket",
+                    isSingleUse = true
+                )
+            }
+
+            // Лазеры
+            simpleName.contains("Laser", ignoreCase = true) -> {
+                WeaponDamageContext(
+                    weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:laser",
+                    isHeadshot = damageType.contains("headshot"),
+                    sourceType = "superbwarfare:laser",
+                    isSingleUse = false,
+                    acceptedDamageTypes = listOf("superbwarfare:laser", "superbwarfare:laser_headshot", "superbwarfare:laser_static")
+                )
+            }
+
+            // Дым/декой
+            simpleName.contains("Smoke") || simpleName.contains("Decoy") -> {
+                WeaponDamageContext(
+                    weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:smoke",
+                    isHeadshot = false,
+                    sourceType = "superbwarfare:smoke",
+                    isSingleUse = true
+                )
+            }
+
+            // Общий снаряд
+            else -> {
+                WeaponDamageContext(
+                    weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:projectile",
+                    isHeadshot = damageType.contains("headshot"),
+                    sourceType = "superbwarfare:projectile_hit",
+                    isSingleUse = true
+                )
+            }
+        }
+    }
+
+    /**
+     * Создает контекст для ракет MissileProjectile
+     */
+    private fun createMissileContext(simpleName: String, actualWeaponId: String?, fallbackId: String?, damageType: String): WeaponDamageContext {
+        val sourceType = when {
+            simpleName.contains("Guided") || simpleName.contains("Wire") -> "superbwarfare:guided_missile"
+            else -> "superbwarfare:missile"
+        }
+
+        return WeaponDamageContext(
+            weaponId = actualWeaponId ?: fallbackId ?: "superbwarfare:missile",
+            isHeadshot = false,
+            sourceType = sourceType,
+            isSingleUse = true
+        )
     }
 
     /**
@@ -352,6 +413,51 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
             vehicleTypeInstance?.toString()?.lowercase()
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Определяет реальный ID оружия - если снаряд выпущен техникой, возвращает ID техники,
+     * иначе возвращает ID снаряда
+     */
+    private fun getActualWeaponId(projectileEntity: net.minecraft.world.entity.Entity, fallbackWeaponId: String?): String? {
+        return try {
+            // Пытаемся получить владельца снаряда через рефлексию
+            val getOwnerMethod = projectileEntity.javaClass.getDeclaredMethod("getOwner")
+            val owner = getOwnerMethod.invoke(projectileEntity) as? net.minecraft.world.entity.Entity
+
+            if (owner != null) {
+                // Проверяем, является ли владелец техникой
+                if (isVehicleEntity(owner)) {
+                    // Возвращаем ID техники
+                    val vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(owner.type)?.toString()
+                    val vehicleType = getVehicleTypeFromEntity(owner)
+
+                    return if (vehicleType != null) {
+                        "$vehicleId:$vehicleType"
+                    } else {
+                        vehicleId
+                    }
+                } else if (owner.vehicle != null && isVehicleEntity(owner.vehicle!!)) {
+                    // Владелец находится в технике - возвращаем ID техники
+                    val vehicle = owner.vehicle!!
+                    val vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type)?.toString()
+                    val vehicleType = getVehicleTypeFromEntity(vehicle)
+
+                    return if (vehicleType != null) {
+                        "$vehicleId:$vehicleType"
+                    } else {
+                        vehicleId
+                    }
+                }
+            }
+
+            // Если владелец не техника или его нет - возвращаем ID снаряда
+            return fallbackWeaponId
+
+        } catch (e: Exception) {
+            // При ошибках рефлексии возвращаем fallback
+            return fallbackWeaponId
         }
     }
 }
