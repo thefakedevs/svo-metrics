@@ -67,4 +67,7 @@ side = "BOTH"
     mandatory=true
     versionRange="[0,)"
     ordering="NONE"
-    side="BOTH"
+    side="SERVER"
+
+[[mixins]]
+    config="metrics.mixins.json"

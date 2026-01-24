@@ -3,10 +3,14 @@ package ru.lavafrai.svogame.metrics
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
+import ru.lavafrai.svogame.metrics.api.SvoVehicleDamageEvent
+import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
 import ru.lavafrai.svogame.metrics.timeline.GameTimelineRecorder
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerDeathEvent
+import ru.lavafrai.svogame.metrics.timeline.event.VehicleDamageEvent
+import ru.lavafrai.svogame.metrics.timeline.event.VehicleDestroyedEvent
 
 class TimelineLogListener(private val recorderProvider: () -> GameTimelineRecorder?) {
 
@@ -43,6 +47,53 @@ class TimelineLogListener(private val recorderProvider: () -> GameTimelineRecord
                     type = event.sourceType,
                     weaponId = event.weaponId
                 )
+            )
+        )
+    }
+
+    @SubscribeEvent
+    fun onVehicleDamage(event: SvoVehicleDamageEvent) {
+        val recorder = recorderProvider() ?: return
+
+        recorder.record(
+            VehicleDamageEvent(
+                timestampMs = event.timestampMs,
+                vehicleId = event.vehicleId,
+                vehicleEntityId = event.vehicle.stringUUID,
+                vehicleType = event.vehicleType,
+                vehicleHealth = event.vehicleHealth,
+                vehicleMaxHealth = event.vehicleMaxHealth,
+                attackerId = event.attackerPlayer?.stringUUID,
+                vehicleOwnerId = event.vehicleOwnerPlayer?.stringUUID,
+                damage = event.amount,
+                source = DamageSource(
+                    type = event.sourceType,
+                    weaponId = event.weaponId
+                ),
+                isFatal = event.isFatal
+            )
+        )
+    }
+
+    @SubscribeEvent
+    fun onVehicleDestroyed(event: SvoVehicleDestroyedEvent) {
+        val recorder = recorderProvider() ?: return
+
+        recorder.record(
+            VehicleDestroyedEvent(
+                timestampMs = event.timestampMs,
+                vehicleId = event.vehicleId,
+                vehicleEntityId = event.vehicle.stringUUID,
+                vehicleType = event.vehicleType,
+                vehicleMaxHealth = event.vehicleMaxHealth,
+                attackerId = event.attackerPlayer?.stringUUID,
+                vehicleOwnerId = event.vehicleOwnerPlayer?.stringUUID,
+                finalDamage = event.finalDamage,
+                source = DamageSource(
+                    type = event.sourceType,
+                    weaponId = event.weaponId
+                ),
+                isTeamKill = event.isTeamKill
             )
         )
     }

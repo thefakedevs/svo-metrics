@@ -49,3 +49,41 @@ data class DamageSource(
     val type: String,
     val weaponId: String? = null
 )
+
+@Serializable
+@SerialName("vehicle_damage")
+data class VehicleDamageEvent(
+    override val timestampMs: Long,
+
+    val vehicleId: String,
+    val vehicleEntityId: String,
+    val vehicleType: String? = null,
+    val vehicleHealth: Float,
+    val vehicleMaxHealth: Float,
+
+    val attackerId: String? = null,
+    val vehicleOwnerId: String? = null,
+
+    val damage: Float,
+    val source: DamageSource,
+    val isFatal: Boolean = false
+) : GameTimelineEvent()
+
+@Serializable
+@SerialName("vehicle_destroyed")
+data class VehicleDestroyedEvent(
+    override val timestampMs: Long,
+
+    val vehicleId: String,
+    val vehicleEntityId: String,
+    val vehicleType: String? = null,
+    val vehicleMaxHealth: Float,
+
+    val attackerId: String? = null,
+    val vehicleOwnerId: String? = null,
+
+    val finalDamage: Float,
+    val source: DamageSource,
+
+    val isTeamKill: Boolean = false
+) : GameTimelineEvent()

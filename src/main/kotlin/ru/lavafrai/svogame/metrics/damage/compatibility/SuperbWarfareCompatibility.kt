@@ -385,6 +385,7 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
     /**
      * Создает контекст для ракет MissileProjectile
      */
+    @Suppress("UNUSED_PARAMETER")
     private fun createMissileContext(simpleName: String, actualWeaponId: String?, fallbackId: String?, damageType: String): WeaponDamageContext {
         val sourceType = when {
             simpleName.contains("Guided") || simpleName.contains("Wire") -> "superbwarfare:guided_missile"
@@ -407,8 +408,13 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
             val vehicleClass = vehicleEntityClass ?: return null
             if (!vehicleClass.isInstance(entity)) return null
 
-            val getVehicleTypeMethod = vehicleClass.getDeclaredMethod("getVehicleType")
-            val vehicleTypeInstance = getVehicleTypeMethod.invoke(entity)
+            // Вызываем computed() для получения DefaultVehicleData
+            val computedMethod = vehicleClass.getDeclaredMethod("computed")
+            val computedData = computedMethod.invoke(entity) ?: return null
+
+            // Получаем поле type из DefaultVehicleData
+            val typeField = computedData.javaClass.getField("type")
+            val vehicleTypeInstance = typeField.get(computedData)
 
             vehicleTypeInstance?.toString()?.lowercase()
         } catch (e: Exception) {
@@ -421,7 +427,7 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
      * иначе возвращает ID снаряда
      */
     private fun getActualWeaponId(projectileEntity: net.minecraft.world.entity.Entity, fallbackWeaponId: String?): String? {
-        return try {
+        try {
             // Пытаемся получить владельца снаряда через рефлексию
             val getOwnerMethod = projectileEntity.javaClass.getDeclaredMethod("getOwner")
             val owner = getOwnerMethod.invoke(projectileEntity) as? net.minecraft.world.entity.Entity
@@ -455,7 +461,7 @@ class SuperbWarfareCompatibility : DamageCompatibilityLayer() {
             // Если владелец не техника или его нет - возвращаем ID снаряда
             return fallbackWeaponId
 
-        } catch (e: Exception) {
+        } catch (@Suppress("UNUSED_VARIABLE") e: Exception) {
             // При ошибках рефлексии возвращаем fallback
             return fallbackWeaponId
         }

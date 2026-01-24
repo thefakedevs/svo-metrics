@@ -9,6 +9,7 @@ plugins {
     kotlin("jvm") version "1.9.22"
     kotlin("plugin.serialization") version "1.9.22"
     id("org.parchmentmc.librarian.forgegradle") version "1.+"
+    id("org.spongepowered.mixin") version "0.7.+"
 }
 
 repositories {
@@ -92,9 +93,16 @@ minecraft {
     }
 }
 
+mixin {
+    add(sourceSets.main.get(), "metrics.refmap.json")
+    config("metrics.mixins.json")
+}
+
 dependencies {
     "minecraft"("net.minecraftforge:forge:${project.property("minecraft_version")}-${project.property("forge_version")}")
     implementation("thedarkcolour:kotlinforforge:4.11.0")
+
+    annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
 
     implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
     implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-c7570ac14"))
