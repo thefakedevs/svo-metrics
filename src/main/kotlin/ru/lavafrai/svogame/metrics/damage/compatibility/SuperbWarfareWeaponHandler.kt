@@ -93,6 +93,7 @@ class SuperbWarfareWeaponHandler : DamageCompatibilityLayer() {
         )
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun createToolContext(damageType: String, directEntity: Entity?): WeaponDamageContext {
         val weaponId = getWeaponIdFromEntity(directEntity) ?: "superbwarfare:repair_tool"
 
@@ -105,6 +106,7 @@ class SuperbWarfareWeaponHandler : DamageCompatibilityLayer() {
         )
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun createBurnContext(damageType: String, directEntity: Entity?): WeaponDamageContext {
         val weaponId = getWeaponIdFromEntity(directEntity) ?: "superbwarfare:incendiary"
 
@@ -117,6 +119,7 @@ class SuperbWarfareWeaponHandler : DamageCompatibilityLayer() {
         )
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun createShockContext(damageType: String, directEntity: Entity?): WeaponDamageContext {
         val weaponId = getWeaponIdFromEntity(directEntity) ?: "superbwarfare:electric"
 

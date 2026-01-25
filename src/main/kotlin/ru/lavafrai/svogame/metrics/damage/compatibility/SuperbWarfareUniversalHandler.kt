@@ -184,20 +184,6 @@ class SuperbWarfareUniversalHandler : DamageCompatibilityLayer() {
     }
 
     /**
-     * Получает статистику обнаруженных типов сущностей (для отладки)
-     */
-    fun getEntityTypeStats(): Map<String, String> {
-        return entityTypeCache.toMap()
-    }
-
-    /**
-     * Очищает кеш типов сущностей
-     */
-    fun clearCache() {
-        entityTypeCache.clear()
-    }
-
-    /**
      * Проверяет, является ли сущность техникой SuperbWarfare или его аддонов
      */
     private fun isVehicleEntity(entity: Entity): Boolean {
@@ -215,7 +201,7 @@ class SuperbWarfareUniversalHandler : DamageCompatibilityLayer() {
      * иначе возвращает ID снаряда
      */
     private fun getActualWeaponId(projectileEntity: Entity, fallbackWeaponId: String): String {
-        return try {
+        try {
             // Пытаемся получить владельца снаряда через рефлексию
             val getOwnerMethod = projectileEntity.javaClass.getDeclaredMethod("getOwner")
             val owner = getOwnerMethod.invoke(projectileEntity) as? Entity

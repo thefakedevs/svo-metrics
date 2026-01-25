@@ -190,8 +190,13 @@ class VehicleDamageHandler : DamageCompatibilityLayer() {
             val vehicleClass = vehicleEntityClass ?: return null
             if (!vehicleClass.isInstance(vehicle)) return null
 
-            val getVehicleTypeMethod = vehicleClass.getDeclaredMethod("getVehicleType")
-            val vehicleTypeInstance = getVehicleTypeMethod.invoke(vehicle)
+            // Вызываем computed() для получения DefaultVehicleData
+            val computedMethod = vehicleClass.getDeclaredMethod("computed")
+            val computedData = computedMethod.invoke(vehicle) ?: return null
+
+            // Получаем поле type из DefaultVehicleData
+            val typeField = computedData.javaClass.getField("type")
+            val vehicleTypeInstance = typeField.get(computedData)
             vehicleTypeInstance?.toString()?.lowercase()
         } catch (e: Exception) {
             null
