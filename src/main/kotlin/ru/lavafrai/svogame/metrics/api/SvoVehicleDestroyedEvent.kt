@@ -1,5 +1,6 @@
 package ru.lavafrai.svogame.metrics.api
 
+import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
@@ -22,7 +23,7 @@ data class SvoVehicleDestroyedEvent(
     val vehicleId: String,
 
     /** Тип техники (tank, aircraft и т.д.) */
-    val vehicleType: String?,
+    val vehicleType: VehicleType,
 
     /** Максимальное здоровье техники */
     val vehicleMaxHealth: Float,

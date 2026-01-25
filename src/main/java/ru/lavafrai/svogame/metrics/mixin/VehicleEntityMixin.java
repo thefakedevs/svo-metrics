@@ -1,5 +1,6 @@
 package ru.lavafrai.svogame.metrics.mixin;
 
+import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,7 +19,7 @@ import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent;
  * Mixin для перехвата урона по технике VehicleEntity.
  * Публикует события SvoVehicleDamageEvent и SvoVehicleDestroyedEvent.
  */
-@Mixin(value = VehicleEntity.class, remap = false)
+@Mixin(value = VehicleEntity.class)
 public abstract class VehicleEntityMixin {
 
     /**
@@ -49,11 +50,11 @@ public abstract class VehicleEntityMixin {
                 ? ForgeRegistries.ENTITY_TYPES.getKey(vehicle.getType()).toString()
                 : "superbwarfare:unknown_vehicle";
 
-            String vehicleType = null;
+            VehicleType vehicleType = VehicleType.EMPTY;
             try {
                 var computed = vehicle.computed();
                 if (computed != null && computed.type != null) {
-                    vehicleType = computed.type.name().toLowerCase();
+                    vehicleType = computed.type;
                 }
             } catch (Exception ignored) {}
 

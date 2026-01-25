@@ -67,7 +67,14 @@ side = "BOTH"
     mandatory=true
     versionRange="[0,)"
     ordering="NONE"
-    side="SERVER"
+    side="BOTH"
+
+[[dependencies."${mod_id}"]]
+    modId="superbwarfare"
+    mandatory=true
+    versionRange="[0.8.8,)"
+    ordering="NONE"
+    side="BOTH"
 
 [[mixins]]
     config="metrics.mixins.json"

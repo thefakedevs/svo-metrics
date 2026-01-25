@@ -24,11 +24,12 @@ class DamageLogListener {
 
         if (ModGameRules.LOG_DAMAGE_TO_CHAT != null && vehicle.level().gameRules.getBoolean(ModGameRules.LOG_DAMAGE_TO_CHAT!!)) {
             val attackerName = event.attacker?.displayName?.string ?: "Environment"
-            val vehicleName = event.vehicleType?.uppercase() ?: event.vehicleId.substringAfter(":")
+            val vehicleType = event.vehicleType.name.uppercase()
+            val vehicleName = event.vehicleId
             val weaponDetails = if (event.weaponId != null) " (${event.weaponId})" else ""
             val healthInfo = "§a${String.format("%.0f", event.vehicleHealth)}§7/§a${String.format("%.0f", event.vehicleMaxHealth)}"
 
-            val message = "§c[Vehicle Damage] §f$attackerName -> §e$vehicleName: §6${String.format("%.1f", event.amount)} §7[$healthInfo]§7[${event.sourceType}$weaponDetails]"
+            val message = "§c[Vehicle Damage] §f$attackerName -> §e$vehicleType($vehicleName): §6${String.format("%.1f", event.amount)} §7[$healthInfo§7]§7[${event.sourceType}$weaponDetails]"
             server.playerList.broadcastSystemMessage(net.minecraft.network.chat.Component.literal(message), false)
         }
     }
