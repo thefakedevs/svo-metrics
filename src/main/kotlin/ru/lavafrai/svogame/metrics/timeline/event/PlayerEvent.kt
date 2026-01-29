@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 data class PlayerJoinedEvent(
     override val timestampMs: Long,
     val playerId: String,
-    val nickname: String
+    val nickname: String,
+    val team: String
 ): GameTimelineEvent()
 
 @Serializable

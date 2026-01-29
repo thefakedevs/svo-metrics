@@ -109,7 +109,8 @@ class TimelineLogListener(private val recorderProvider: () -> GameTimelineRecord
             PlayerJoinedEvent(
                 timestampMs = System.currentTimeMillis(),
                 playerId = event.entity.stringUUID,
-                nickname = event.entity.name.string
+                nickname = event.entity.name.string,
+                team = event.entity.team?.name ?: "None"
             )
         )
     }
