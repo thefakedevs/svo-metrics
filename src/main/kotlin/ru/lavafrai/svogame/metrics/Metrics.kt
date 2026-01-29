@@ -46,10 +46,7 @@ class Metrics {
 
     private fun commonSetup(@Suppress("UNUSED_PARAMETER") event: FMLCommonSetupEvent) {
         LOGGER.info("Metrics mod started. API URL: ${MetricsConfig.API_URL.get()}")
-        MinecraftForge.EVENT_BUS.register(
-            DamageListener(
-                recordTimelineEvent = { /* event -> timelineRecorder?.record(event) */ }
-            )) // recordTimelineEvent is no longer used by DamageListener but param is required
+        MinecraftForge.EVENT_BUS.register(DamageListener())
         MinecraftForge.EVENT_BUS.register(DeathAnnouncerListener())
         MinecraftForge.EVENT_BUS.register(TimelineLogListener { timelineRecorder })
         MinecraftForge.EVENT_BUS.register(DamageLogListener())

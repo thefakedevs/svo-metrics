@@ -1,5 +1,6 @@
 package ru.lavafrai.svogame.metrics
 
+import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
@@ -9,6 +10,8 @@ import ru.lavafrai.svogame.metrics.timeline.GameTimelineRecorder
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerDeathEvent
+import ru.lavafrai.svogame.metrics.timeline.event.PlayerJoinedEvent
+import ru.lavafrai.svogame.metrics.timeline.event.PlayerLeftEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDestroyedEvent
 
@@ -94,6 +97,32 @@ class TimelineLogListener(private val recorderProvider: () -> GameTimelineRecord
                     weaponId = event.weaponId
                 ),
                 isTeamKill = event.isTeamKill
+            )
+        )
+    }
+
+    @SubscribeEvent
+    fun onPlayerLogin(event: PlayerEvent.PlayerLoggedInEvent) {
+        val recorder = recorderProvider() ?: return
+
+        recorder.record(
+            PlayerJoinedEvent(
+                timestampMs = System.currentTimeMillis(),
+                playerId = event.entity.stringUUID,
+                nickname = event.entity.name.string
+            )
+        )
+    }
+
+    @SubscribeEvent
+    fun onPlayerLogout(event: PlayerEvent.PlayerLoggedOutEvent) {
+        val recorder = recorderProvider() ?: return
+
+        recorder.record(
+            PlayerLeftEvent(
+                timestampMs = System.currentTimeMillis(),
+                playerId = event.entity.stringUUID,
+                reason = null
             )
         )
     }

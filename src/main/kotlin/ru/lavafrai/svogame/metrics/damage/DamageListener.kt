@@ -10,7 +10,6 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.event.server.ServerStartingEvent
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
-import ru.lavafrai.svogame.metrics.ModGameRules
 import ru.lavafrai.svogame.metrics.api.FragType
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
@@ -23,7 +22,6 @@ import ru.lavafrai.svogame.metrics.damage.compatibility.VehicleDamageHandler
 import ru.lavafrai.svogame.metrics.damage.compatibility.DamageCompatibilityLayer
 import ru.lavafrai.svogame.metrics.damage.compatibility.FatalWeaponContext
 import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
-import ru.lavafrai.svogame.metrics.timeline.event.GameTimelineEvent
 import ru.lavafrai.svogame.metrics.util.NamedUuid
 import ru.lavafrai.svogame.metrics.util.Translator
 import ru.lavafrai.svogame.metrics.util.toNamedUuid
@@ -32,9 +30,7 @@ import kotlin.math.min
 /**
  * Обработчик событий урона и смерти игроков
  */
-class DamageListener(
-    val recordTimelineEvent: (GameTimelineEvent) -> Unit,
-) {
+class DamageListener {
     private val logger = LogUtils.getLogger()
     private val tracker = DamageTracker()
     private val compatibilityLayers = mutableListOf<DamageCompatibilityLayer>()
@@ -246,24 +242,11 @@ class DamageListener(
     @SubscribeEvent
     fun onPlayerLogin(event: PlayerEvent.PlayerLoggedInEvent) {
         tracker.clear(event.entity.toNamedUuid())
-
-        val timelineEvent = ru.lavafrai.svogame.metrics.timeline.event.PlayerJoinedEvent(
-            timestampMs = System.currentTimeMillis(),
-            playerId = event.entity.uuid.toString(),
-            nickname = event.entity.name.string
-        )
-        recordTimelineEvent(timelineEvent)
     }
 
     @SubscribeEvent
     fun onPlayerLogout(event: PlayerEvent.PlayerLoggedOutEvent) {
         tracker.clear(event.entity.toNamedUuid())
-        val timelineEvent = ru.lavafrai.svogame.metrics.timeline.event.PlayerLeftEvent(
-            timestampMs = System.currentTimeMillis(),
-            playerId = event.entity.uuid.toString(),
-            reason = null,
-        )
-        recordTimelineEvent(timelineEvent)
     }
 
     @SubscribeEvent
