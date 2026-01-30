@@ -45,7 +45,7 @@ class Metrics {
     }
 
     private fun commonSetup(@Suppress("UNUSED_PARAMETER") event: FMLCommonSetupEvent) {
-        LOGGER.info("Metrics mod started. API URL: ${MetricsConfig.API_URL.get()}")
+        LOGGER.info("Metrics mod started")
         MinecraftForge.EVENT_BUS.register(DamageListener())
         MinecraftForge.EVENT_BUS.register(DeathAnnouncerListener())
         MinecraftForge.EVENT_BUS.register(TimelineLogListener { timelineRecorder })
@@ -97,10 +97,53 @@ class Metrics {
             winningTeam = winner,
         ))
         gameMetrics.close()
+        uploadGameTimeline(gameMetrics.gameId)
     }
 
-    @Suppress("unused")
-    suspend fun finalizeGameMetrics() {
-        TODO()
+    /**
+     * Uploads game timeline file to the server
+     * @param gameId The game ID to upload timeline for
+     */
+    fun uploadGameTimeline(gameId: String) {
+        val timelineFile = GameTimelineRecorder.BASE_DIR.resolve(gameId).resolve("timeline.ndjson")
+
+        LOGGER.info("Uploading to ${MetricsConfig.API_URL.get()}/timeline/$gameId")
+
+        if (!java.nio.file.Files.exists(timelineFile)) {
+            LOGGER.warn("Timeline file for game $gameId not found: $timelineFile")
+            return
+        }
+
+        Thread {
+            try {
+                val apiUrl = MetricsConfig.API_URL.get()
+                val apiSecret = MetricsConfig.API_SECRET.get()
+
+                val url = java.net.URL("$apiUrl/timeline/$gameId")
+                val connection = url.openConnection() as java.net.HttpURLConnection
+
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/x-ndjson")
+                connection.setRequestProperty("Authorization", "$apiSecret")
+
+                java.nio.file.Files.newInputStream(timelineFile).use { input ->
+                    connection.outputStream.use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                val responseCode = connection.responseCode
+                if (responseCode == java.net.HttpURLConnection.HTTP_OK || responseCode == java.net.HttpURLConnection.HTTP_CREATED) {
+                    LOGGER.info("Successfully uploaded timeline for game $gameId")
+                } else {
+                    LOGGER.error("Failed to upload timeline for game $gameId. Response code: $responseCode")
+                }
+
+                connection.disconnect()
+            } catch (e: Exception) {
+                LOGGER.error("Error uploading timeline for game $gameId: ${e.message}", e)
+            }
+        }.start()
     }
 }
