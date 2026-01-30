@@ -14,8 +14,13 @@ import ru.lavafrai.svogame.metrics.timeline.event.PlayerJoinedEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerLeftEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDestroyedEvent
+import ru.lavafrai.svogame.shared.models.game.status.OngoingGame
+import ru.lavafrai.svogame.shared.models.SvoTeam
 
-class TimelineLogListener(private val recorderProvider: () -> GameTimelineRecorder?) {
+class TimelineLogListener(
+    private val recorderProvider: () -> GameTimelineRecorder?,
+    private val gameProvider: () -> OngoingGame?
+) {
 
     @SubscribeEvent
     fun onDamage(event: SvoDamageEvent) {
@@ -105,12 +110,22 @@ class TimelineLogListener(private val recorderProvider: () -> GameTimelineRecord
     fun onPlayerLogin(event: PlayerEvent.PlayerLoggedInEvent) {
         val recorder = recorderProvider() ?: return
 
+        val game = gameProvider()
+        val playerUUID = event.entity.uuid
+        val team = when {
+            game == null -> null
+            game.attackTeam.any { it.uuid == playerUUID } -> SvoTeam.Attack
+            game.defenseTeam.any { it.uuid == playerUUID } -> SvoTeam.Defense
+            game.spectatorTeam.any { it.uuid == playerUUID } -> SvoTeam.Spectators
+            else -> null
+        }
+
         recorder.record(
             PlayerJoinedEvent(
                 timestampMs = System.currentTimeMillis(),
                 playerId = event.entity.stringUUID,
                 nickname = event.entity.name.string,
-                team = event.entity.team?.name ?: "None"
+                team = team?.name ?: ""
             )
         )
     }

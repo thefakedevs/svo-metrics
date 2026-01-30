@@ -48,7 +48,7 @@ class Metrics {
         LOGGER.info("Metrics mod started")
         MinecraftForge.EVENT_BUS.register(DamageListener())
         MinecraftForge.EVENT_BUS.register(DeathAnnouncerListener())
-        MinecraftForge.EVENT_BUS.register(TimelineLogListener { timelineRecorder })
+        MinecraftForge.EVENT_BUS.register(TimelineLogListener({ timelineRecorder }, { game }))
         MinecraftForge.EVENT_BUS.register(DamageLogListener())
         MinecraftForge.EVENT_BUS.register(
             GameListener(
