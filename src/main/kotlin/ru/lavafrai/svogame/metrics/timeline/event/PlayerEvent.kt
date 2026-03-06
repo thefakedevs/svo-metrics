@@ -21,6 +21,15 @@ data class PlayerLeftEvent(
 ) : GameTimelineEvent()
 
 @Serializable
+@SerialName("player_team_changed")
+data class PlayerTeamChangedEvent(
+    override val timestampMs: Long,
+    val playerId: String,
+    val previousTeam: String?,
+    val newTeam: String,
+) : GameTimelineEvent()
+
+@Serializable
 @SerialName("player_damage")
 data class PlayerDamageEvent(
     override val timestampMs: Long,

@@ -4,6 +4,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
+import ru.lavafrai.svogame.metrics.api.SvoTeamChangeEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDamageEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
 import ru.lavafrai.svogame.metrics.timeline.GameTimelineRecorder
@@ -12,6 +13,7 @@ import ru.lavafrai.svogame.metrics.timeline.event.PlayerDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerDeathEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerJoinedEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerLeftEvent
+import ru.lavafrai.svogame.metrics.timeline.event.PlayerTeamChangedEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDestroyedEvent
 import ru.lavafrai.svogame.shared.models.game.status.OngoingGame
@@ -102,6 +104,20 @@ class TimelineLogListener(
                     weaponId = event.weaponId
                 ),
                 isTeamKill = event.isTeamKill
+            )
+        )
+    }
+
+    @SubscribeEvent
+    fun onTeamChange(event: SvoTeamChangeEvent) {
+        val recorder = recorderProvider() ?: return
+
+        recorder.record(
+            PlayerTeamChangedEvent(
+                timestampMs = event.timestampMs,
+                playerId = event.player.stringUUID,
+                previousTeam = event.previousTeam,
+                newTeam = event.newTeam,
             )
         )
     }
