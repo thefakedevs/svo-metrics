@@ -42,9 +42,9 @@ public abstract class VehicleEntityMixin {
         }
 
         try {
-            float healthBefore = vehicle.getHealth();
-            float healthAfter = healthBefore - computedAmount;
-            boolean isFatal = healthAfter <= 0;
+            float healthAfter = vehicle.getHealth();
+            float healthBefore = Math.min(vehicle.getMaxHealth(), healthAfter + computedAmount);
+            boolean isFatal = healthBefore > 0 && healthAfter <= 0;
 
             String vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.getType()) != null
                 ? ForgeRegistries.ENTITY_TYPES.getKey(vehicle.getType()).toString()
@@ -89,7 +89,7 @@ public abstract class VehicleEntityMixin {
                 vehicle,
                 vehicleId,
                 vehicleType,
-                healthAfter > 0 ? healthAfter : 0,
+                healthAfter,
                 vehicle.getMaxHealth(),
                 attacker,
                 attackerPlayer,
