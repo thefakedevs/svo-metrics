@@ -4,6 +4,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import ru.lavafrai.svogame.metrics.api.SvoDamageEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
+import ru.lavafrai.svogame.metrics.api.SvoMoneyMovementEvent
 import ru.lavafrai.svogame.metrics.api.SvoTeamChangeEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDamageEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
@@ -14,6 +15,7 @@ import ru.lavafrai.svogame.metrics.timeline.event.PlayerDeathEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerJoinedEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerLeftEvent
 import ru.lavafrai.svogame.metrics.timeline.event.PlayerTeamChangedEvent
+import ru.lavafrai.svogame.metrics.timeline.event.MoneyMovementEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDamageEvent
 import ru.lavafrai.svogame.metrics.timeline.event.VehicleDestroyedEvent
 import ru.lavafrai.svogame.shared.models.game.status.OngoingGame
@@ -118,6 +120,26 @@ class TimelineLogListener(
                 playerId = event.player.stringUUID,
                 previousTeam = event.previousTeam,
                 newTeam = event.newTeam,
+            )
+        )
+    }
+
+    @SubscribeEvent
+    fun onMoneyMovement(event: SvoMoneyMovementEvent) {
+        val recorder = recorderProvider() ?: return
+
+        recorder.record(
+            MoneyMovementEvent(
+                timestampMs = event.timestampMs,
+                playerId = event.playerId,
+                amountDelta = event.amountDelta,
+                balanceBefore = event.balanceBefore,
+                balanceAfter = event.balanceAfter,
+                reason = event.reason,
+                actorId = event.actorId,
+                counterpartyId = event.counterpartyId,
+                transactionId = event.transactionId,
+                metadata = event.metadata,
             )
         )
     }

@@ -61,6 +61,23 @@ data class DamageSource(
 )
 
 @Serializable
+@SerialName("money_movement")
+data class MoneyMovementEvent(
+    override val timestampMs: Long,
+
+    val playerId: String,
+    val amountDelta: Int,
+    val balanceBefore: Int,
+    val balanceAfter: Int,
+
+    val reason: String,
+    val actorId: String? = null,
+    val counterpartyId: String? = null,
+    val transactionId: String? = null,
+    val metadata: Map<String, String> = emptyMap(),
+) : GameTimelineEvent()
+
+@Serializable
 @SerialName("vehicle_damage")
 data class VehicleDamageEvent(
     override val timestampMs: Long,
