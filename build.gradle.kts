@@ -134,6 +134,15 @@ tasks.withType<ProcessResources> {
     }
 }
 
+tasks.withType<JavaCompile> {
+    options.compilerArgs.addAll(
+        listOf(
+            "-AoutRefMapFile=${layout.buildDirectory.file("tmp/compileJava/metrics.refmap.json").get().asFile}",
+            "-AreobfSrgFile=${layout.buildDirectory.file("createSrgToMcp/output.srg").get().asFile}"
+        )
+    )
+}
+
 tasks.withType<Jar> {
     manifest {
         attributes(mapOf(
@@ -176,7 +185,7 @@ afterEvaluate {
         repositories {
             maven {
                 name = "reposilite"
-                url = uri("https://reposilite.artembay.ru/releases")
+                url = uri("https://repo.svocraft.xyz/releases")
 
                 credentials {
                     username = gradle.extra["reposilite.user"]?.toString() ?: error("reposilite.user is not defined")
