@@ -2,8 +2,8 @@ package ru.lavafrai.svogame.metrics.game
 
 import com.mojang.logging.LogUtils
 import net.minecraftforge.eventbus.api.SubscribeEvent
-import ru.lavafrai.svogame.gameMod.api.events.GameEndedEvent
-import ru.lavafrai.svogame.gameMod.api.events.GameStartedEvent
+import ru.lavafrai.svogame.gameMod.shared.api.events.GameEndedEvent
+import ru.lavafrai.svogame.gameMod.shared.api.events.GameStartedEvent
 
 class GameListener(
     val onGameStarted: ((event: GameStartedEvent) -> Unit),
