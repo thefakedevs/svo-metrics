@@ -109,7 +109,7 @@ dependencies {
     implementation(fg.deobf("curse.maven:geckolib-388172:7025129"))
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 
-    implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-da62325"))
+    implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-46af606"))
     implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-8534f90")
 }
 
