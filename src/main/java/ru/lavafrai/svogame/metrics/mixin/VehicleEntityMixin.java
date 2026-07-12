@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,6 +22,39 @@ import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent;
  */
 @Mixin(value = VehicleEntity.class)
 public abstract class VehicleEntityMixin {
+
+    @Unique
+    private Entity svoMetrics$lastCombatAttacker;
+    @Unique
+    private DamageSource svoMetrics$lastCombatDamageSource;
+    @Unique
+    private String svoMetrics$lastCombatSourceType;
+    @Unique
+    private String svoMetrics$lastCombatWeaponId;
+    @Unique
+    private Entity svoMetrics$lastCombatDirectEntity;
+
+    @Inject(method = "hurt", at = @At("HEAD"))
+    private void rememberCombatSource(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        VehicleEntity vehicle = (VehicleEntity) (Object) this;
+        Entity attacker = source.getEntity();
+
+        // A collision with the ground is attributed to the vehicle/driver by SBW and
+        // must not replace the player whose attack caused the aircraft to crash.
+        if (vehicle.level().isClientSide() || attacker == null || attacker == vehicle
+            || source.getMsgId().contains("vehicle_strike")) {
+            return;
+        }
+
+        Entity directEntity = source.getDirectEntity();
+        svoMetrics$lastCombatAttacker = attacker;
+        svoMetrics$lastCombatDamageSource = source;
+        svoMetrics$lastCombatSourceType = source.getMsgId();
+        svoMetrics$lastCombatDirectEntity = directEntity;
+        svoMetrics$lastCombatWeaponId = directEntity == null || ForgeRegistries.ENTITY_TYPES.getKey(directEntity.getType()) == null
+            ? null
+            : ForgeRegistries.ENTITY_TYPES.getKey(directEntity.getType()).toString();
+    }
 
     @Inject(method = "onHurt", at = @At("RETURN"), remap = false)
     private void onSelfHurt(float amount, Entity attacker, boolean send, CallbackInfo ci) {
@@ -37,15 +71,20 @@ public abstract class VehicleEntityMixin {
                 return;
             }
 
-            Entity creditedAttacker = attacker != null ? attacker : vehicle.getLastAttacker();
+            Entity creditedAttacker = svoMetrics$lastCombatAttacker != null
+                ? svoMetrics$lastCombatAttacker
+                : (attacker != null ? attacker : vehicle.getLastAttacker());
+            DamageSource creditedSource = svoMetrics$lastCombatDamageSource != null
+                ? svoMetrics$lastCombatDamageSource
+                : vehicle.damageSources().generic();
             postDestroyedEvent(
                 vehicle,
                 creditedAttacker,
                 amount,
-                vehicle.damageSources().generic(),
-                "superbwarfare:self_hurt",
-                null,
-                null
+                creditedSource,
+                svoMetrics$lastCombatSourceType != null ? svoMetrics$lastCombatSourceType : "superbwarfare:self_hurt",
+                svoMetrics$lastCombatWeaponId,
+                svoMetrics$lastCombatDirectEntity
             );
         } catch (Exception e) {
             System.err.println("[Metrics Mixin] Error in VehicleEntityMixin.onSelfHurt: " + e.getMessage());
@@ -116,7 +155,20 @@ public abstract class VehicleEntityMixin {
             MinecraftForge.EVENT_BUS.post(damageEvent);
 
             if (isFatal) {
-                postDestroyedEvent(vehicle, attacker, computedAmount, source, sourceType, weaponId, directEntity);
+                boolean secondaryCrashDamage = sourceType.contains("vehicle_strike");
+                if (secondaryCrashDamage && svoMetrics$lastCombatAttacker != null) {
+                    postDestroyedEvent(
+                        vehicle,
+                        svoMetrics$lastCombatAttacker,
+                        computedAmount,
+                        svoMetrics$lastCombatDamageSource,
+                        svoMetrics$lastCombatSourceType,
+                        svoMetrics$lastCombatWeaponId,
+                        svoMetrics$lastCombatDirectEntity
+                    );
+                } else {
+                    postDestroyedEvent(vehicle, attacker, computedAmount, source, sourceType, weaponId, directEntity);
+                }
             }
         } catch (Exception e) {
             System.err.println("[Metrics Mixin] Error in VehicleEntityMixin.onHurt: " + e.getMessage());

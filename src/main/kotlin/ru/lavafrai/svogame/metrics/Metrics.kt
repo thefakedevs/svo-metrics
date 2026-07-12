@@ -107,8 +107,6 @@ class Metrics {
     fun uploadGameTimeline(gameId: String) {
         val timelineFile = GameTimelineRecorder.BASE_DIR.resolve(gameId).resolve("timeline.ndjson")
 
-        LOGGER.info("Uploading to ${MetricsConfig.API_URL.get()}/timeline/$gameId")
-
         if (!java.nio.file.Files.exists(timelineFile)) {
             LOGGER.warn("Timeline file for game $gameId not found: $timelineFile")
             return
@@ -119,13 +117,23 @@ class Metrics {
                 val apiUrl = MetricsConfig.API_URL.get()
                 val apiSecret = MetricsConfig.API_SECRET.get()
 
-                val url = java.net.URL("$apiUrl/timeline/$gameId")
+                val normalizedApiUrl = apiUrl.trimEnd('/')
+                val timelineEndpoint = if (normalizedApiUrl.endsWith("/timeline")) {
+                    normalizedApiUrl
+                } else {
+                    "$normalizedApiUrl/timeline"
+                }
+                val url = java.net.URL("$timelineEndpoint/$gameId")
+                LOGGER.info("Uploading timeline for game $gameId to $url")
                 val connection = url.openConnection() as java.net.HttpURLConnection
 
                 connection.requestMethod = "POST"
                 connection.doOutput = true
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 120_000
+                connection.setFixedLengthStreamingMode(java.nio.file.Files.size(timelineFile))
                 connection.setRequestProperty("Content-Type", "application/x-ndjson")
-                connection.setRequestProperty("Authorization", "$apiSecret")
+                connection.setRequestProperty("Authorization", apiSecret)
 
                 java.nio.file.Files.newInputStream(timelineFile).use { input ->
                     connection.outputStream.use { output ->
@@ -137,7 +145,14 @@ class Metrics {
                 if (responseCode == java.net.HttpURLConnection.HTTP_OK || responseCode == java.net.HttpURLConnection.HTTP_CREATED) {
                     LOGGER.info("Successfully uploaded timeline for game $gameId")
                 } else {
-                    LOGGER.error("Failed to upload timeline for game $gameId. Response code: $responseCode")
+                    val responseBody = connection.errorStream
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                        ?.take(4096)
+                        .orEmpty()
+                    LOGGER.error(
+                        "Failed to upload timeline for game $gameId. Response code: $responseCode, body: $responseBody"
+                    )
                 }
 
                 connection.disconnect()
