@@ -2,6 +2,8 @@ package ru.lavafrai.svogame.metrics.damage
 
 import com.mojang.logging.LogUtils
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.damagesource.DamageSource as MinecraftDamageSource
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.GameRules
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.entity.living.LivingDamageEvent
@@ -100,7 +102,7 @@ class DamageListener {
 
         val isSpecialDamage = specialWeaponContext != null
 
-        val attacker = event.source.entity as? ServerPlayer
+        val attacker = resolveAttacker(event.source, victim)
         val actualDamage = min(amount, victim.health)
         val damageSource = if (isSpecialDamage && specialWeaponContext != null) {
             DamageSource(type = specialWeaponContext.sourceType, weaponId = specialWeaponContext.weaponId)
@@ -137,7 +139,7 @@ class DamageListener {
     fun onPlayerDeath(event: LivingDeathEvent) {
         val victim = event.entity as? ServerPlayer ?: return
         val damageData = tracker.remove(victim.toNamedUuid()) ?: return
-        val finalKillerEntity = event.source.entity as? ServerPlayer
+        val finalKillerEntity = resolveAttacker(event.source, victim)
 
         var fatalWeaponContext = DamageContextRegistry.removeFatalWeapon(victim)
         // The registry handles timeout now (1000ms)
@@ -237,6 +239,52 @@ class DamageListener {
         if (creditedKiller == null) return false
         val killerPlayer = victim.server.playerList.getPlayer(creditedKiller.uuid) ?: return false
         return victim.isAlliedTo(killerPlayer)
+    }
+
+    /**
+     * SuperbWarfare can put a drone or its payload into DamageSource instead of
+     * the controlling player. Resolve that ownership chain before classifying
+     * the damage as a suicide or an environmental kill.
+     */
+    private fun resolveAttacker(source: MinecraftDamageSource, victim: ServerPlayer): ServerPlayer? {
+        val sourceEntity = source.entity
+
+        if (sourceEntity is ServerPlayer && sourceEntity != victim) {
+            return sourceEntity
+        }
+
+        resolveOwningPlayer(source.directEntity, victim)?.let { return it }
+        if (sourceEntity !== source.directEntity) {
+            resolveOwningPlayer(sourceEntity, victim)?.let { return it }
+        }
+
+        return sourceEntity as? ServerPlayer
+    }
+
+    private fun resolveOwningPlayer(entity: Entity?, victim: ServerPlayer): ServerPlayer? {
+        if (entity == null) return null
+        if (entity is ServerPlayer && entity != victim) return entity
+
+        val ownershipMethods = listOf("getController", "getOwner")
+        for (methodName in ownershipMethods) {
+            try {
+                val owner = entity.javaClass.getMethod(methodName).invoke(entity) as? Entity ?: continue
+                if (owner is ServerPlayer && owner != victim) {
+                    return owner
+                }
+            } catch (_: ReflectiveOperationException) {
+                // The entity does not expose this ownership mechanism.
+            } catch (_: SecurityException) {
+                // Reflection is unavailable; continue with the remaining fallbacks.
+            }
+        }
+
+        val vehicle = entity.vehicle
+        if (vehicle != null && vehicle !== entity) {
+            resolveOwningPlayer(vehicle, victim)?.let { return it }
+        }
+
+        return null
     }
 
     @SubscribeEvent
