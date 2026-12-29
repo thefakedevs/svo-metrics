@@ -97,7 +97,8 @@ class Metrics(modBus: IEventBus) {
             it.record(GameEndedEvent(
                 timestampMs = System.currentTimeMillis(),
                 gameId = it.gameId,
-                winningTeam = ongoingGame.result?.winnerId ?: winner?.name,
+                // Keep the established Attack / Defense spelling on the metrics wire.
+                winningTeam = winner?.name ?: ongoingGame.result?.winnerId,
                 scores = ongoingGame.result?.scores,
                 reason = ongoingGame.result?.reason,
             ))
