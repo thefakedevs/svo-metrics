@@ -31,7 +31,7 @@ import ru.lavafrai.svogame.metrics.timeline.event.DamageSource
 import ru.lavafrai.svogame.metrics.util.NamedUuid
 import ru.lavafrai.svogame.metrics.util.Translator
 import ru.lavafrai.svogame.metrics.util.toNamedUuid
-import team.creative.playerrevive.api.event.ReviveCompleteEvent
+import team.creative.playerrevive.api.event.PlayerRevivedEvent
 import java.util.UUID
 import kotlin.math.min
 
@@ -41,6 +41,7 @@ import kotlin.math.min
 class DamageListener {
     private val logger = LogUtils.getLogger()
     private val tracker = DamageTracker()
+    private val deathReports = DeathReports()
     private val compatibilityLayers = listOf(SuperbWarfareCompatibility(), SuperbWarfareUniversalHandler())
     private val healthBeforeHit = mutableMapOf<UUID, Float>()
     private val crew = CrewAttribution()
@@ -57,6 +58,7 @@ class DamageListener {
     }
 
     fun reset() {
+        // Match transitions can happen while a death is being published. Keep the life guard.
         tracker.clear()
         crew.clear()
         fatalHits.clear()
@@ -71,6 +73,7 @@ class DamageListener {
     @SubscribeEvent
     fun onPlayerTick(event: PlayerTickEvent.Post) {
         val player = event.entity as? ServerPlayer ?: return
+        recoverIfAlive(player)
         crew.tick(player)
     }
 
@@ -78,6 +81,8 @@ class DamageListener {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     fun beforeDamage(event: LivingDamageEvent.Pre) {
         val victim = event.entity as? ServerPlayer ?: return
+        // A mod can restore the same player entity without firing PlayerRespawnEvent.
+        recoverIfAlive(victim)
         healthBeforeHit[victim.uuid] = victim.health
         if (victim.health >= victim.maxHealth) tracker.recovered(victim.toNamedUuid())
     }
@@ -146,6 +151,8 @@ class DamageListener {
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
     fun onPlayerDeath(event: LivingDeathEvent) {
         val victim = event.entity as? ServerPlayer ?: return
+        // A second death hook for the same life must not publish another frag or reward.
+        if (!deathReports.report(victim.uuid, event.isCanceled)) return
         val fatal = fatalHits.remove(victim.uuid)?.takeIf { it.source === event.source }
         val finalKiller = if (fatal != null) fatal.attacker else crew.attacker(victim, event.source)
         val victimId = victim.toNamedUuid()
@@ -199,11 +206,22 @@ class DamageListener {
     }
 
     private fun clear(player: Player) {
+        deathReports.newLife(player.uuid)
+        DamageContextRegistry.clear(player)
+        clearCombatState(player)
+    }
+
+    private fun clearCombatState(player: Player) {
         healthBeforeHit.remove(player.uuid)
         fatalHits.remove(player.uuid)
         crew.clear(player.uuid)
-        DamageContextRegistry.clear(player)
         tracker.clear(player.toNamedUuid())
+    }
+
+    private fun recoverIfAlive(player: ServerPlayer) {
+        if (!deathReports.observeAlive(player.uuid, player.isAlive)) return
+        // A weapon context for the incoming hit may already have been registered before Pre.
+        clearCombatState(player)
     }
 
     @SubscribeEvent
@@ -217,6 +235,7 @@ class DamageListener {
 
     @SubscribeEvent
     fun onServerStarting(event: ServerStartingEvent) {
+        deathReports.reset()
         event.server.gameRules.getRule(GameRules.RULE_SHOWDEATHMESSAGES).set(false, event.server)
     }
 
@@ -234,5 +253,5 @@ class DamageListener {
 /** Keep the optional PlayerRevive event out of DamageListener's reflected method signatures. */
 internal class ReviveRecovery(private val recovered: (Player) -> Unit) {
     @SubscribeEvent
-    fun onRevive(event: ReviveCompleteEvent) = recovered(event.target)
+    fun onRevive(event: PlayerRevivedEvent) = recovered(event.entity)
 }

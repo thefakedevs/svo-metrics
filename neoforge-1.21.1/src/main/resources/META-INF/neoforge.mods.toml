@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="metrics"
-version="1.3.0-test.3"
+version="1.3.0-test.4"
 displayName="SVO Metrics"
 authors="TheFakeDevs"
 
@@ -28,14 +28,14 @@ side="BOTH"
 [[dependencies.metrics]]
 modId="svoruntime"
 type="required"
-versionRange="[1.3.0-test.3]"
+versionRange="[1.3.0-test.4]"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.metrics]]
 modId="svocraft"
 type="required"
-versionRange="[1.3.0-test.3]"
+versionRange="[1.3.0-test.4]"
 ordering="AFTER"
 side="BOTH"
 
